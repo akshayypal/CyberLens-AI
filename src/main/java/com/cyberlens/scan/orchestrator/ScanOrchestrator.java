@@ -10,6 +10,7 @@ import com.cyberlens.scan.headers.HeaderCookieAnalyzer;
 import com.cyberlens.scan.headers.HeaderCookieAnalyzer.HeaderCookieResult;
 import com.cyberlens.scan.ssl.SslLabsClient;
 import com.cyberlens.scan.zap.ZapClient;
+import com.cyberlens.score.ScoreAggregator;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ public class ScanOrchestrator {
     private final FindingsNormalizer findingsNormalizer;
     private final ScanRepository scanRepository;
     private final FindingRepository findingRepository;
+    private final ScoreAggregator scoreAggregator;
 
     @Async("scanExecutor")
     @SuppressWarnings("null")
@@ -64,6 +66,8 @@ public class ScanOrchestrator {
 
             List<Finding> findings = findingsNormalizer.normalize(scan, zapAlerts, sslGrade, hcResult);
             findingRepository.saveAll(findings);
+
+            scoreAggregator.computeAndPersist(scan, sslGrade);
 
             scan.setStatus(ScanStatus.COMPLETED);
             scan.setCompletedAt(java.time.ZonedDateTime.now());
