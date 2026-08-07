@@ -1,0 +1,80 @@
+package com.cyberlens.scan.orchestrator;
+
+import com.cyberlens.common.ScanStatus;
+import com.cyberlens.finding.Finding;
+import com.cyberlens.finding.FindingRepository;
+import com.cyberlens.scan.FindingsNormalizer;
+import com.cyberlens.scan.Scan;
+import com.cyberlens.scan.ScanRepository;
+import com.cyberlens.scan.headers.HeaderCookieAnalyzer;
+import com.cyberlens.scan.headers.HeaderCookieAnalyzer.HeaderCookieResult;
+import com.cyberlens.scan.ssl.SslLabsClient;
+import com.cyberlens.scan.zap.ZapClient;
+import com.fasterxml.jackson.databind.JsonNode;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class ScanOrchestrator {
+
+    private final ZapClient zapClient;
+    private final SslLabsClient sslLabsClient;
+    private final HeaderCookieAnalyzer headerCookieAnalyzer;
+    private final FindingsNormalizer findingsNormalizer;
+    private final ScanRepository scanRepository;
+    private final FindingRepository findingRepository;
+
+    @Async("scanExecutor")
+    @SuppressWarnings("null")
+    public void executeScan(Scan scan) {
+        log.info("Starting scan execution for scan ID: {}", scan.getId());
+        
+        scan.setStatus(ScanStatus.RUNNING);
+        scanRepository.save(scan);
+
+        try {
+            CompletableFuture<JsonNode> zapFuture = CompletableFuture.supplyAsync(() -> {
+                zapClient.spiderScan(scan.getUrl());
+                if (scan.isDomainVerified()) {
+                    zapClient.activeScan(scan.getUrl(), true);
+                }
+                return zapClient.passiveResults(scan.getUrl());
+            });
+
+            CompletableFuture<String> sslFuture = CompletableFuture.supplyAsync(() -> 
+                sslLabsClient.analyze(scan.getUrl())
+            );
+
+            CompletableFuture<HeaderCookieResult> hcFuture = CompletableFuture.supplyAsync(() -> 
+                headerCookieAnalyzer.analyze(scan.getUrl())
+            );
+
+            CompletableFuture.allOf(zapFuture, sslFuture, hcFuture).join();
+
+            JsonNode zapAlerts = zapFuture.get();
+            String sslGrade = sslFuture.get();
+            HeaderCookieResult hcResult = hcFuture.get();
+
+            List<Finding> findings = findingsNormalizer.normalize(scan, zapAlerts, sslGrade, hcResult);
+            findingRepository.saveAll(findings);
+
+            scan.setStatus(ScanStatus.COMPLETED);
+            scan.setCompletedAt(java.time.ZonedDateTime.now());
+            scanRepository.save(scan);
+            log.info("Scan execution completed successfully for scan ID: {}", scan.getId());
+
+        } catch (Exception e) {
+            log.error("Scan execution failed for scan ID: {}", scan.getId(), e);
+            scan.setStatus(ScanStatus.FAILED);
+            scan.setCompletedAt(java.time.ZonedDateTime.now());
+            scanRepository.save(scan);
+        }
+    }
+}

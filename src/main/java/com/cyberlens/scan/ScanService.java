@@ -1,6 +1,8 @@
 package com.cyberlens.scan;
 
 import com.cyberlens.common.ScanStatus;
+import com.cyberlens.scan.orchestrator.ScanOrchestrator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,32 +12,40 @@ import java.time.ZonedDateTime;
 import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
 public class ScanService {
 
     private final ScanRepository scanRepository;
-
-    public ScanService(ScanRepository scanRepository) {
-        this.scanRepository = scanRepository;
-    }
+    private final ScanOrchestrator scanOrchestrator;
+    private final com.cyberlens.verification.DomainVerificationRepository domainVerificationRepository;
 
     @Transactional
+    @SuppressWarnings("null")
     public Scan createScan(String url) {
         // Basic URL validation
+        String host = null;
         try {
-            new URI(url);
+            host = new URI(url).getHost();
+            if (host == null) throw new URISyntaxException(url, "Host is null");
         } catch (URISyntaxException e) {
             throw new IllegalArgumentException("Invalid URL provided");
         }
+
+        boolean isVerified = domainVerificationRepository.existsById(host);
 
         Scan scan = Scan.builder()
                 .url(url)
                 .status(ScanStatus.QUEUED)
                 .submittedAt(ZonedDateTime.now())
-                .domainVerified(false)
+                .domainVerified(isVerified)
                 .build();
-        return scanRepository.save(scan);
+        Scan savedScan = scanRepository.save(scan);
+        
+        scanOrchestrator.executeScan(savedScan);
+        return savedScan;
     }
 
+    @SuppressWarnings("null")
     public Scan getScan(UUID id) {
         return scanRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Scan not found for id: " + id));
