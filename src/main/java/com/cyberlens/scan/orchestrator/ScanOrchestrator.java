@@ -1,5 +1,6 @@
 package com.cyberlens.scan.orchestrator;
 
+import com.cyberlens.ai.ExplanationService;
 import com.cyberlens.common.ScanStatus;
 import com.cyberlens.finding.Finding;
 import com.cyberlens.finding.FindingRepository;
@@ -32,6 +33,7 @@ public class ScanOrchestrator {
     private final ScanRepository scanRepository;
     private final FindingRepository findingRepository;
     private final ScoreAggregator scoreAggregator;
+    private final ExplanationService explanationService;
 
     @Async("scanExecutor")
     @SuppressWarnings("null")
@@ -68,6 +70,14 @@ public class ScanOrchestrator {
             findingRepository.saveAll(findings);
 
             scoreAggregator.computeAndPersist(scan, sslGrade);
+
+            // AI explanations: failure of one finding must never fail the whole scan
+            try {
+                explanationService.enrichAll(findings);
+            } catch (Exception e) {
+                log.warn("AI explanation enrichment encountered an unexpected error for scan {}: {}",
+                        scan.getId(), e.getMessage());
+            }
 
             scan.setStatus(ScanStatus.COMPLETED);
             scan.setCompletedAt(java.time.ZonedDateTime.now());

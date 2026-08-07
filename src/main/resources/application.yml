@@ -30,3 +30,9 @@ management:
 zap:
   api:
     url: ${ZAP_API_URL:http://localhost:8081}
+
+openai:
+  # API key MUST be set via OPENAI_API_KEY environment variable — never hardcoded
+  api-key: ${OPENAI_API_KEY}
+  base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+  model: ${OPENAI_MODEL:gpt-4o-mini}

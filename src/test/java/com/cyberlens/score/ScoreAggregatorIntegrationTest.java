@@ -35,6 +35,7 @@ import static org.mockito.Mockito.*;
  * value returned by the real ScoreAggregator.computeAndPersist() call.
  */
 @ExtendWith(MockitoExtension.class)
+@SuppressWarnings("null")
 class ScoreAggregatorIntegrationTest {
 
     // -----------------------------------------------------------------------
