@@ -1,0 +1,48 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: cyberlens-postgres
+    environment:
+      POSTGRES_USER: cyberlens_user
+      POSTGRES_PASSWORD: cyberlens_password
+      POSTGRES_DB: cyberlens_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cyberlens_user -d cyberlens_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    container_name: cyberlens-zap
+    command: zap.sh -daemon -host 0.0.0.0 -port 8080 -config api.disablekey=true -config api.addrs.addr.name=.* -config api.addrs.addr.regex=true
+    ports:
+      - "8081:8080" # Mapping to 8081 on host to avoid conflict with Spring Boot 8080
+    healthcheck:
+      test: ["CMD", "curl", "-s", "http://localhost:8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: .
+    container_name: cyberlens-backend
+    ports:
+      - "8082:8080"
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/cyberlens_db
+      - SPRING_DATASOURCE_USERNAME=cyberlens_user
+      - SPRING_DATASOURCE_PASSWORD=cyberlens_password
+      - ZAP_API_URL=http://zap:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zap:
+        condition: service_started
+
+volumes:
+  postgres-data:

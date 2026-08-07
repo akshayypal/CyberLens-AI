@@ -1,0 +1,49 @@
+package com.cyberlens.scan;
+
+import com.cyberlens.common.ScanStatus;
+import com.cyberlens.score.ScoreBreakdown;
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.NoArgsConstructor;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+
+import java.time.ZonedDateTime;
+import java.util.UUID;
+
+@Entity
+@Table(name = "scans")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Scan {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false, length = 2048)
+    private String url;
+
+    @Column(name = "domain_verified", nullable = false)
+    @Builder.Default
+    private boolean domainVerified = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 50)
+    private ScanStatus status;
+
+    @Column(name = "submitted_at", nullable = false)
+    private ZonedDateTime submittedAt;
+
+    @Column(name = "completed_at")
+    private ZonedDateTime completedAt;
+
+    @Column(name = "overall_score")
+    private Integer overallScore;
+
+    @OneToOne(mappedBy = "scan", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    private ScoreBreakdown scoreBreakdown;
+}
