@@ -1,6 +1,9 @@
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\ExplanationCache.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\ExplanationCacheRepository.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\ExplanationService.java
+C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\GeminiClient.java
+C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\GeminiConfig.java
+C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\GeminiException.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\OpenAiClient.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\OpenAiException.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\ai\PromptTemplates.java
@@ -33,3 +36,5 @@ C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\score\SslScore
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\score\VulnerabilityScorer.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\verification\DomainVerification.java
 C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\verification\DomainVerificationRepository.java
+C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\verification\VerificationController.java
+C:\Users\Nitro\Downloads\CyberLens-AI\src\main\java\com\cyberlens\verification\VerificationService.java

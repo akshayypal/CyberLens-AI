@@ -3,6 +3,8 @@ package com.cyberlens.scan;
 import com.cyberlens.common.ScanStatus;
 import com.cyberlens.scan.orchestrator.ScanOrchestrator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,5 +51,10 @@ public class ScanService {
     public Scan getScan(UUID id) {
         return scanRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Scan not found for id: " + id));
+    }
+
+    @SuppressWarnings("null")
+    public Page<Scan> getScanHistory(Pageable pageable) {
+        return scanRepository.findAllByOrderBySubmittedAtDesc(pageable);
     }
 }

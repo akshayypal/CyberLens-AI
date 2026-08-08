@@ -28,7 +28,7 @@ public class ZapClient {
 
         String scanId = startResponse.path("scan").asText();
 
-        pollUntilComplete("/JSON/spider/view/status/", scanId);
+        pollUntilComplete("/JSON/spider/view/status/", scanId, true);
     }
 
     public void activeScan(String url, boolean domainVerified) {
@@ -48,7 +48,7 @@ public class ZapClient {
 
         String scanId = startResponse.path("scan").asText();
 
-        pollUntilComplete("/JSON/ascan/view/status/", scanId);
+        pollUntilComplete("/JSON/ascan/view/status/", scanId, false);
     }
 
     public JsonNode passiveResults(String url) {
@@ -60,9 +60,21 @@ public class ZapClient {
     }
 
     @SuppressWarnings("null")
-    private void pollUntilComplete(String statusEndpoint, String scanId) {
+    private void pollUntilComplete(String statusEndpoint, String scanId, boolean isSpider) {
+        long startTime = System.currentTimeMillis();
+        long timeoutMs = isSpider ? 30_000 : 300_000; // 30s for spider, 5m for active
+        
         try {
             while (true) {
+                if (System.currentTimeMillis() - startTime > timeoutMs) {
+                    if (isSpider) {
+                        restClient.get()
+                            .uri(uriBuilder -> uriBuilder.path("/JSON/spider/action/stop/").queryParam("scanId", scanId).build())
+                            .retrieve().toBodilessEntity();
+                    }
+                    break;
+                }
+                
                 JsonNode statusResponse = restClient.get()
                         .uri(uriBuilder -> uriBuilder.path(statusEndpoint)
                                 .queryParam("scanId", scanId).build())
@@ -75,7 +87,7 @@ public class ZapClient {
                         break;
                     }
                 }
-                Thread.sleep(5000);
+                Thread.sleep(3000);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

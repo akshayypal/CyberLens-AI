@@ -33,8 +33,13 @@ public class ScoreAggregator {
 
     @Transactional
     @SuppressWarnings("null")
-    public ScoreBreakdown computeAndPersist(Scan scan, String sslGrade) {
-        UUID scanId = scan.getId();
+    public ScoreBreakdown computeAndPersist(Scan detachedScan, String sslGrade) {
+        UUID scanId = detachedScan.getId();
+        
+        // Re-fetch scan to ensure it is managed within this transaction
+        Scan scan = scanRepository.findById(scanId)
+                .orElseThrow(() -> new IllegalStateException("Scan not found: " + scanId));
+
         List<Finding> allFindings = findingRepository.findByScanId(scanId);
 
         List<Finding> zapFindings    = filter(allFindings, FindingSource.ZAP);
@@ -62,6 +67,9 @@ public class ScoreAggregator {
 
         scan.setOverallScore(total);
         scanRepository.save(scan);
+
+        // Update the detached instance so the caller (ScanOrchestrator) doesn't overwrite it with null
+        detachedScan.setOverallScore(total);
 
         return breakdown;
     }

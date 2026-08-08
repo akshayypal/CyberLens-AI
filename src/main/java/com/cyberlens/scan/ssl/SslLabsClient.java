@@ -51,8 +51,16 @@ public class SslLabsClient {
     }
 
     private String pollSslLabs(String domain) {
+        long startTime = System.currentTimeMillis();
+        long timeoutMs = 180_000; // 3 minutes max for SSL check
+
         try {
             while (true) {
+                if (System.currentTimeMillis() - startTime > timeoutMs) {
+                    log.warn("SSL Labs polling timed out for domain {}", domain);
+                    return null;
+                }
+
                 JsonNode response = restClient.get()
                         .uri(uriBuilder -> uriBuilder
                                 .path("/analyze")

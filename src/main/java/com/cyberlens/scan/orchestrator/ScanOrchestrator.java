@@ -34,6 +34,21 @@ public class ScanOrchestrator {
     private final FindingRepository findingRepository;
     private final ScoreAggregator scoreAggregator;
     private final ExplanationService explanationService;
+    private final java.util.concurrent.Executor aiExecutor;
+
+    @jakarta.annotation.PostConstruct
+    public void cleanupStuckScans() {
+        log.info("Checking for orphaned RUNNING/QUEUED scans...");
+        List<Scan> stuckScans = scanRepository.findByStatusIn(List.of(ScanStatus.QUEUED, ScanStatus.RUNNING));
+        if (!stuckScans.isEmpty()) {
+            log.info("Found {} stuck scans. Marking as FAILED.", stuckScans.size());
+            for (Scan s : stuckScans) {
+                s.setStatus(ScanStatus.FAILED);
+                s.setCompletedAt(java.time.ZonedDateTime.now());
+            }
+            scanRepository.saveAll(stuckScans);
+        }
+    }
 
     @Async("scanExecutor")
     @SuppressWarnings("null")
@@ -71,18 +86,19 @@ public class ScanOrchestrator {
 
             scoreAggregator.computeAndPersist(scan, sslGrade);
 
-            // AI explanations: failure of one finding must never fail the whole scan
-            try {
-                explanationService.enrichAll(findings);
-            } catch (Exception e) {
-                log.warn("AI explanation enrichment encountered an unexpected error for scan {}: {}",
-                        scan.getId(), e.getMessage());
-            }
-
-            scan.setStatus(ScanStatus.COMPLETED);
-            scan.setCompletedAt(java.time.ZonedDateTime.now());
-            scanRepository.save(scan);
-            log.info("Scan execution completed successfully for scan ID: {}", scan.getId());
+            // AI explanations: hand off to aiExecutor so scanExecutor thread is freed up.
+            CompletableFuture.runAsync(() -> {
+                try {
+                    explanationService.enrichAll(findings);
+                } catch (Exception e) {
+                    log.warn("AI explanation enrichment encountered an unexpected error for scan {}: {}",
+                            scan.getId(), e.getMessage());
+                }
+                scan.setStatus(ScanStatus.COMPLETED);
+                scan.setCompletedAt(java.time.ZonedDateTime.now());
+                scanRepository.save(scan);
+                log.info("Scan execution and AI enrichment completed successfully for scan ID: {}", scan.getId());
+            }, aiExecutor);
 
         } catch (Exception e) {
             log.error("Scan execution failed for scan ID: {}", scan.getId(), e);

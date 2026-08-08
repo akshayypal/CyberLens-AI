@@ -14,12 +14,13 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Generates AI explanations and remediations for each Finding.
+ * Generates AI explanations and remediations for each Finding via the Gemini API.
  *
- * Cache strategy:
+ * Cache strategy (deduplication):
  *   signature = SHA-256(source | category | severity | normalizedKey)
  *
  *   normalizedKey strips per-scan noise:
@@ -27,9 +28,15 @@ import java.util.stream.Collectors;
  *   - COOKIE: sorted missing flag names (e.g. "httponly,samesite")
  *   - ZAP / SSL: empty string (category + severity identifies the type)
  *
- * Failure isolation: a failed OpenAI call for one finding leaves
+ *   BEFORE making any Gemini calls the service computes all signatures and logs
+ *   the unique-signature count. With the free tier at ~15 RPM, this is the
+ *   critical check: if unique_signatures << total_findings the cache is working
+ *   correctly; if unique_signatures ≈ total_findings on a big scan, investigate
+ *   the normalizedKey logic.
+ *
+ * Failure isolation: a failed Gemini call for one finding leaves
  * ai_explanation null on that row only; the scan continues normally.
- * The frontend should render null as "explanation pending."
+ * The frontend renders null as "explanation pending."
  */
 @Service
 @RequiredArgsConstructor
@@ -37,13 +44,16 @@ import java.util.stream.Collectors;
 @SuppressWarnings("null")
 public class ExplanationService {
 
-    private final OpenAiClient openAiClient;
+    private final GeminiClient geminiClient;
     private final ExplanationCacheRepository cacheRepository;
     private final FindingRepository findingRepository;
 
     /**
      * Enriches every finding in the list with an AI explanation and remediation.
-     * Each finding is processed independently — one failure does not abort the rest.
+     *
+     * Step 0 — logs unique-signature count before touching the cache.
+     * Step 1 — per finding: cache hit → copy; cache miss → call Gemini, persist.
+     * Step 2 — logs final cache_hits / gemini_calls / failures summary.
      */
     public void enrichAll(List<Finding> findings) {
         if (findings == null || findings.isEmpty()) {
@@ -51,8 +61,21 @@ public class ExplanationService {
         }
         log.info("Starting AI explanation enrichment for {} findings", findings.size());
 
-        int hits = 0;
-        int misses = 0;
+        // ----------------------------------------------------------------
+        // Step 0: Log unique-signature count (deduplication health check).
+        // This tells us how many real Gemini calls will be needed in the
+        // worst case (no DB cache hits at all), given ~15 RPM free-tier limit.
+        // ----------------------------------------------------------------
+        Set<String> uniqueSignatures = findings.stream()
+                .map(this::computeSignature)
+                .collect(Collectors.toSet());
+
+        log.info("Deduplication report — total_findings={} unique_signatures={} " +
+                        "(worst-case Gemini calls if cache empty; free tier ~15 RPM)",
+                findings.size(), uniqueSignatures.size());
+
+        int hits     = 0;
+        int misses   = 0;
         int failures = 0;
 
         for (Finding finding : findings) {
@@ -66,14 +89,14 @@ public class ExplanationService {
             }
         }
 
-        log.info("AI enrichment complete — cache_hits={}, openai_calls={}, failures={}",
+        log.info("AI enrichment complete — cache_hits={}, gemini_calls={}, failures={}",
                 hits, misses, failures);
     }
 
     /**
      * Enriches a single finding.
      *
-     * @return true if the cache was hit; false if OpenAI was called
+     * @return true if the explanation came from cache; false if Gemini was called
      */
     boolean enrich(Finding finding) {
         if (finding.getAiExplanation() != null) {
@@ -91,11 +114,11 @@ public class ExplanationService {
             return true;
         }
 
-        log.info("CACHE MISS sig={} category='{}' → calling OpenAI",
+        log.info("CACHE MISS sig={} category='{}' → calling Gemini",
                 signature.substring(0, 8), finding.getCategory());
 
-        PromptTemplates.PromptPair prompts = PromptTemplates.buildPrompt(finding);
-        OpenAiClient.AiResponse aiResponse = openAiClient.chat(prompts.systemPrompt(), prompts.userPrompt());
+        PromptTemplates.PromptPair prompts   = PromptTemplates.buildPrompt(finding);
+        GeminiClient.AiResponse   aiResponse = geminiClient.chat(prompts.systemPrompt(), prompts.userPrompt());
 
         // Persist to cache so subsequent scans with the same finding type are free
         ExplanationCache entry = ExplanationCache.builder()
@@ -122,10 +145,10 @@ public class ExplanationService {
     // -----------------------------------------------------------------------
 
     String computeSignature(Finding finding) {
-        String source    = finding.getSource()   != null ? finding.getSource().name()   : "UNKNOWN";
-        String category  = finding.getCategory() != null ? finding.getCategory()        : "";
-        String severity  = finding.getSeverity() != null ? finding.getSeverity().name() : "UNKNOWN";
-        String normKey   = computeNormalizedKey(finding);
+        String source   = finding.getSource()   != null ? finding.getSource().name()   : "UNKNOWN";
+        String category = finding.getCategory() != null ? finding.getCategory()        : "";
+        String severity = finding.getSeverity() != null ? finding.getSeverity().name() : "UNKNOWN";
+        String normKey  = computeNormalizedKey(finding);
 
         String input = source + "|" + category + "|" + severity + "|" + normKey;
         try {
@@ -142,7 +165,7 @@ public class ExplanationService {
      *
      * HEADER → the header name ("x-frame-options")
      * COOKIE → sorted missing attribute names ("httponly,samesite")
-     * ZAP/SSL → "" (category+severity is sufficient)
+     * ZAP/SSL → "" (category + severity is sufficient)
      */
     private String computeNormalizedKey(Finding finding) {
         if (finding.getSource() == null) return "";

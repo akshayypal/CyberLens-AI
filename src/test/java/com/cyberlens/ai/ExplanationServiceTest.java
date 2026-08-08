@@ -23,30 +23,30 @@ import static org.mockito.Mockito.*;
  * Unit tests for ExplanationService.
  *
  * Tests the three critical behaviours:
- *   1. Cache HIT  — OpenAiClient.chat() is never called; explanation copied from cache
- *   2. Cache MISS — OpenAiClient.chat() called once; entry persisted to cache; finding updated
- *   3. Failure isolation — OpenAiClient throws; enrichAll() completes; finding.aiExplanation remains null
+ *   1. Cache HIT  — GeminiClient.chat() is never called; explanation copied from cache
+ *   2. Cache MISS — GeminiClient.chat() called once; entry persisted to cache; finding updated
+ *   3. Failure isolation — GeminiClient throws; enrichAll() completes; finding.aiExplanation remains null
  */
 @ExtendWith(MockitoExtension.class)
 @SuppressWarnings("null")
 class ExplanationServiceTest {
 
-    @Mock private OpenAiClient           openAiClient;
+    @Mock private GeminiClient               geminiClient;
     @Mock private ExplanationCacheRepository cacheRepository;
-    @Mock private FindingRepository      findingRepository;
+    @Mock private FindingRepository          findingRepository;
 
     private ExplanationService service;
 
     @BeforeEach
     void setUp() {
-        service = new ExplanationService(openAiClient, cacheRepository, findingRepository);
+        service = new ExplanationService(geminiClient, cacheRepository, findingRepository);
     }
 
     // -----------------------------------------------------------------------
     // 1. Cache HIT
     // -----------------------------------------------------------------------
     @Test
-    void enrichAll_cacheHit_neverCallsOpenAi() {
+    void enrichAll_cacheHit_neverCallsGemini() {
         Finding finding = zapFinding(Severity.HIGH, "SQL Injection");
         String signature = service.computeSignature(finding);
 
@@ -63,8 +63,8 @@ class ExplanationServiceTest {
 
         service.enrichAll(List.of(finding));
 
-        // OpenAI must not be called on a cache hit
-        verifyNoInteractions(openAiClient);
+        // Gemini must not be called on a cache hit
+        verifyNoInteractions(geminiClient);
 
         assertEquals("Cached explanation.", finding.getAiExplanation());
         assertEquals("Cached remediation.", finding.getRemediation());
@@ -88,23 +88,23 @@ class ExplanationServiceTest {
     }
 
     // -----------------------------------------------------------------------
-    // 2. Cache MISS → OpenAI called, cache populated, finding updated
+    // 2. Cache MISS → Gemini called, cache populated, finding updated
     // -----------------------------------------------------------------------
     @Test
-    void enrichAll_cacheMiss_callsOpenAiAndPersists() {
+    void enrichAll_cacheMiss_callsGeminiAndPersists() {
         Finding finding = zapFinding(Severity.CRITICAL, "SQL Injection");
         String signature = service.computeSignature(finding);
 
         when(cacheRepository.findById(signature)).thenReturn(Optional.empty());
-        when(openAiClient.chat(any(), any()))
-                .thenReturn(new OpenAiClient.AiResponse("AI explanation.", "AI remediation."));
+        when(geminiClient.chat(any(), any()))
+                .thenReturn(new GeminiClient.AiResponse("AI explanation.", "AI remediation."));
         when(cacheRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(findingRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.enrichAll(List.of(finding));
 
-        // OpenAI called exactly once
-        verify(openAiClient, times(1)).chat(any(), any());
+        // Gemini called exactly once
+        verify(geminiClient, times(1)).chat(any(), any());
 
         // Cache entry persisted with correct fields
         ArgumentCaptor<ExplanationCache> cacheCaptor = ArgumentCaptor.forClass(ExplanationCache.class);
@@ -127,8 +127,8 @@ class ExplanationServiceTest {
         Finding finding = headerFinding("Missing header: x-frame-options");
         String signature = service.computeSignature(finding);
         when(cacheRepository.findById(signature)).thenReturn(Optional.empty());
-        when(openAiClient.chat(any(), any()))
-                .thenReturn(new OpenAiClient.AiResponse("explanation", "remediation"));
+        when(geminiClient.chat(any(), any()))
+                .thenReturn(new GeminiClient.AiResponse("explanation", "remediation"));
         when(cacheRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(findingRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -138,7 +138,7 @@ class ExplanationServiceTest {
     }
 
     @Test
-    void enrichAll_multipleFindings_sameType_openAiCalledOnce() {
+    void enrichAll_multipleFindings_sameType_geminiCalledOnce() {
         // Two findings with identical logical type → second one hits the cache populated by the first
         Finding f1 = zapFinding(Severity.HIGH, "SQL Injection");
         Finding f2 = zapFinding(Severity.HIGH, "SQL Injection");
@@ -148,15 +148,15 @@ class ExplanationServiceTest {
         when(cacheRepository.findById(signature))
                 .thenReturn(Optional.empty())               // first call → miss
                 .thenReturn(Optional.of(cachedEntry(signature, "exp", "rem"))); // second → hit
-        when(openAiClient.chat(any(), any()))
-                .thenReturn(new OpenAiClient.AiResponse("exp", "rem"));
+        when(geminiClient.chat(any(), any()))
+                .thenReturn(new GeminiClient.AiResponse("exp", "rem"));
         when(cacheRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(findingRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.enrichAll(List.of(f1, f2));
 
-        // OpenAI only called once — second finding uses the cached result
-        verify(openAiClient, times(1)).chat(any(), any());
+        // Gemini only called once — second finding uses the cached result
+        verify(geminiClient, times(1)).chat(any(), any());
         assertEquals("exp", f1.getAiExplanation());
         assertEquals("exp", f2.getAiExplanation());
     }
@@ -165,7 +165,7 @@ class ExplanationServiceTest {
     // 3. Failure isolation — one bad finding must not abort the rest
     // -----------------------------------------------------------------------
     @Test
-    void enrichAll_openAiThrows_findingRemainsNullAndOthersSucceed() {
+    void enrichAll_geminiThrows_findingRemainsNullAndOthersSucceed() {
         Finding badFinding  = zapFinding(Severity.HIGH, "SQL Injection");
         Finding goodFinding = headerFinding("Missing header: referrer-policy");
 
@@ -176,12 +176,12 @@ class ExplanationServiceTest {
         when(cacheRepository.findById(goodSig)).thenReturn(Optional.empty());
 
         // Use answer-based dispatch: inspect the user-prompt to decide which finding is being processed
-        when(openAiClient.chat(any(), any())).thenAnswer(inv -> {
+        when(geminiClient.chat(any(), any())).thenAnswer(inv -> {
             String userPrompt = inv.getArgument(1, String.class);
             if (userPrompt.contains("SQL Injection") || userPrompt.toLowerCase().contains("sql")) {
-                throw new OpenAiException("Rate limit exceeded");
+                throw new GeminiException("Rate limit exceeded");
             }
-            return new OpenAiClient.AiResponse("good explanation", "good remediation");
+            return new GeminiClient.AiResponse("good explanation", "good remediation");
         });
 
         when(cacheRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -202,13 +202,13 @@ class ExplanationServiceTest {
     @Test
     void enrichAll_emptyList_doesNothing() {
         assertDoesNotThrow(() -> service.enrichAll(List.of()));
-        verifyNoInteractions(openAiClient, cacheRepository, findingRepository);
+        verifyNoInteractions(geminiClient, cacheRepository, findingRepository);
     }
 
     @Test
     void enrichAll_nullList_doesNothing() {
         assertDoesNotThrow(() -> service.enrichAll(null));
-        verifyNoInteractions(openAiClient, cacheRepository, findingRepository);
+        verifyNoInteractions(geminiClient, cacheRepository, findingRepository);
     }
 
     @Test
@@ -219,7 +219,7 @@ class ExplanationServiceTest {
         boolean hit = service.enrich(finding);
 
         assertTrue(hit);
-        verifyNoInteractions(openAiClient, cacheRepository, findingRepository);
+        verifyNoInteractions(geminiClient, cacheRepository, findingRepository);
     }
 
     // -----------------------------------------------------------------------
