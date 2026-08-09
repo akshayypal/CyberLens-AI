@@ -1,5 +1,8 @@
+import { useRef, useEffect } from 'react';
 import { Search, MessageSquare, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { getReducedMotion } from '../../lib/smoothScroll';
 
 const benefits = [
   {
@@ -35,13 +38,56 @@ const benefits = [
 ];
 
 export default function BenefitsGrid() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (getReducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.benefits-header', {
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 85%',
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out'
+      });
+
+      gsap.from('.benefit-item', {
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 75%',
+        },
+        y: 40,
+        opacity: 0,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'power3.out'
+      });
+      
+      gsap.from('.benefits-cta', {
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 50%',
+        },
+        y: 20,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out'
+      });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
     <section
       id="benefits"
+      ref={containerRef}
       className="py-24 bg-[#062420]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
+        <div className="benefits-header text-center mb-16">
           <p className="text-[#77f2c1] text-sm font-semibold uppercase tracking-widest mb-4">The solution</p>
           <h2 className="text-3xl sm:text-4xl font-semibold text-white">
             One platform. Three outcomes.
@@ -55,7 +101,7 @@ export default function BenefitsGrid() {
           {benefits.map((b) => (
             <div
               key={b.title}
-              className="bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-8 flex flex-col gap-5 border border-white/5 shadow-sm"
+              className="benefit-item bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-8 flex flex-col gap-5 border border-white/5 shadow-sm"
             >
               {/* Icon */}
               <div className={`w-14 h-14 rounded-2xl ${b.iconBg} border ${b.iconBorder} flex items-center justify-center ${b.iconColor}`}>
@@ -85,7 +131,7 @@ export default function BenefitsGrid() {
         </div>
 
         {/* CTA */}
-        <div className="mt-12 text-center">
+        <div className="benefits-cta mt-12 text-center">
           <Link
             to="/app"
             className="inline-flex items-center gap-2 bg-[#77f2c1] hover:bg-[#5cebae] transition-colors text-[#041c19] font-bold px-8 py-4 rounded-full text-base"

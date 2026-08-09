@@ -58,4 +58,7 @@ public class Finding {
 
     @Column(columnDefinition = "TEXT")
     private String remediation;
+
+    @Column(columnDefinition = "TEXT")
+    private String location;
 }

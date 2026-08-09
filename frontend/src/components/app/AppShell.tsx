@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { Shield, LayoutDashboard, History, Globe, LogOut, Menu, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTopbar } from '../../context/TopbarContext';
 import clsx from 'clsx';
+import { motion } from 'motion/react';
+import { getReducedMotion } from '../../lib/smoothScroll';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, logout } = useAuth();
@@ -122,10 +124,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-[#051114] text-slate-200 flex overflow-hidden">
       
       {/* Desktop/Tablet Sidebar */}
-      <aside className={clsx(
-        "hidden md:flex flex-col bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] border-r border-white/5 transition-all duration-300 flex-shrink-0 h-screen sticky top-0 z-40 relative",
-        isCollapsed ? "w-[72px]" : "w-[72px] lg:w-[260px]"
-      )}>
+      <motion.aside
+        layout
+        transition={{ duration: getReducedMotion() ? 0 : 0.2, ease: "linear" }}
+        className={clsx(
+          "hidden md:flex flex-col bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] border-r border-white/5 flex-shrink-0 h-screen sticky top-0 z-40 relative overflow-hidden",
+          isCollapsed ? "w-[72px]" : "w-[72px] lg:w-[260px]"
+        )}
+      >
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
           className="hidden lg:flex absolute -right-3 top-8 w-6 h-6 bg-[#1e293b] border border-white/10 rounded-full items-center justify-center text-slate-400 hover:text-white transition-colors z-50 hover:bg-[#334155]"
@@ -133,7 +139,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {isCollapsed ? <ChevronRight className="w-4 h-4 ml-0.5" /> : <ChevronLeft className="w-4 h-4 mr-0.5" />}
         </button>
         <NavContent />
-      </aside>
+      </motion.aside>
 
       {/* Mobile Drawer */}
       {isMobileMenuOpen && (

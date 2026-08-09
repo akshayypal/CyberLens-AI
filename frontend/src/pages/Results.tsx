@@ -4,6 +4,7 @@ import axios from 'axios';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, Legend, LineChart, Line, CartesianGrid } from 'recharts';
 import { ShieldAlert, ShieldCheck, Info, Loader2, ChevronDown, ChevronUp, AlertTriangle, Download, Search, Filter, CheckCircle2, Globe, Lock, RefreshCw, BarChart2, Activity } from 'lucide-react';
 import clsx from 'clsx';
+import { motion, AnimatePresence, useSpring, useTransform } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
 import { useTopbar } from '../context/TopbarContext';
 
@@ -32,6 +33,7 @@ interface ScoreResponse {
 interface FindingInstance {
   id: string;
   rawDetail: string;
+  location: string;
 }
 
 interface ScanSummary {
@@ -205,20 +207,31 @@ export default function Results() {
     }
   };
 
-  const downloadCSV = async () => {
+  const downloadCSV = () => {
     try {
-      const res = await axios.get(`/api/scans/${id}/findings`);
-      const rawFindings = res.data;
-      const header = ["Source", "Category", "Severity", "Detail", "Explanation", "Remediation"];
-      const rows = rawFindings.map((f: any) => [
-        f.source, 
-        f.category, 
-        f.severity, 
-        `"${(f.rawDetail || '').replace(/"/g, '""')}"`, 
-        `"${(f.aiExplanation || '').replace(/"/g, '""')}"`, 
-        `"${(f.remediation || '').replace(/"/g, '""')}"`
-      ]);
-      const csv = [header.join(","), ...rows.map((r: any) => r.join(","))].join("\n");
+      const header = ["Source", "Category", "Severity", "Explanation", "Remediation", "Locations Count", "Affected Locations"];
+      const rows = groupedFindings.map((f: any) => {
+        const locations = f.instances.map((i: any) => i.location).join("; ");
+        return [
+          f.source, 
+          f.category, 
+          f.severity, 
+          `"${(f.aiExplanation || '').replace(/"/g, '""')}"`, 
+          `"${(f.remediation || '').replace(/"/g, '""')}"`,
+          f.count,
+          `"${locations.replace(/"/g, '""')}"`
+        ];
+      });
+      
+      const metadata = [
+        `URL:, ${scan?.url}`,
+        `Scan Date:, ${scan?.submittedAt ? new Date(scan.submittedAt).toLocaleDateString() : 'N/A'}`,
+        `Overall Score:, ${score?.totalScore ?? 'N/A'}`,
+        '',
+        header.join(",")
+      ];
+      
+      const csv = [...metadata, ...rows.map((r: any) => r.join(","))].join("\n");
       const blob = new Blob([csv], { type: 'text/csv' });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -227,6 +240,22 @@ export default function Results() {
       a.click();
     } catch (e) {
       alert('Failed to download CSV');
+    }
+  };
+
+  const downloadPDF = async () => {
+    try {
+      const response = await axios.get(`/api/scans/${id}/report/pdf`, {
+        responseType: 'blob', // Important for downloading binary data
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `scan-report-${id}.pdf`;
+      a.click();
+    } catch (error) {
+      alert('Failed to download PDF report');
     }
   };
 
@@ -415,6 +444,16 @@ export default function Results() {
     return <circle cx={cx} cy={cy} r={4} stroke="#475569" strokeWidth={1} fill="#051114" />;
   };
 
+  const animatedScore = useSpring(0, { bounce: 0, duration: 800 });
+  
+  useEffect(() => {
+    if (score?.totalScore) {
+      animatedScore.set(score.totalScore);
+    }
+  }, [score?.totalScore, animatedScore]);
+
+  const displayScore = useTransform(animatedScore, (latest) => Math.round(latest));
+
   return (
     <div className="pb-24">
       {/* Header Row */}
@@ -424,23 +463,25 @@ export default function Results() {
              {/* Score Ring */}
              <svg className="w-20 h-20 transform -rotate-90">
                <circle cx="40" cy="40" r="36" stroke="currentColor" strokeWidth="6" fill="transparent" className="text-white/10" />
-               <circle 
+               <motion.circle 
                  cx="40" 
                  cy="40" 
                  r="36" 
                  stroke="currentColor" 
                  strokeWidth="6" 
                  fill="transparent" 
-                 strokeDasharray={226} 
-                 strokeDashoffset={226 - (226 * (score?.totalScore || 0)) / 100}
+                 strokeDasharray={226}
+                 initial={{ strokeDashoffset: 226 }}
+                 animate={{ strokeDashoffset: 226 - (226 * (score?.totalScore || 0)) / 100 }}
+                 transition={{ duration: 0.8, ease: "easeOut" }}
                  className={getScoreColor(score?.totalScore || 0)} 
                  strokeLinecap="round"
                />
              </svg>
              <div className="absolute inset-0 flex items-center justify-center flex-col">
-                <span className={clsx("text-2xl font-black", getScoreColor(score?.totalScore || 0))}>
-                  {score?.letterGrade || '?'}
-                </span>
+                <motion.span className={clsx("text-2xl font-black", getScoreColor(score?.totalScore || 0))}>
+                  {displayScore}
+                </motion.span>
              </div>
           </div>
           <div>
@@ -485,25 +526,23 @@ export default function Results() {
 
       {/* Sticky Sub-nav */}
       <div className="sticky top-[64px] z-20 bg-[#051114]/90 backdrop-blur-md py-4 border-b border-white/5 mb-8 -mx-4 px-4 sm:-mx-8 sm:px-8">
-        <div className="flex gap-2">
-          <button 
-            onClick={() => scrollToSection('overview')}
-            className={clsx("px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === 'overview' ? "bg-white/10 text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
-          >
-            Overview
-          </button>
-          <button 
-            onClick={() => scrollToSection('findings')}
-            className={clsx("px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === 'findings' ? "bg-white/10 text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
-          >
-            Findings
-          </button>
-          <button 
-            onClick={() => scrollToSection('trend')}
-            className={clsx("px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === 'trend' ? "bg-white/10 text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
-          >
-            Trend
-          </button>
+        <div className="flex gap-2 relative">
+          {['overview', 'findings'].map((tab) => (
+            <button 
+              key={tab}
+              onClick={() => scrollToSection(tab)}
+              className={clsx("relative px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === tab ? "text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
+            >
+              {activeSection === tab && (
+                <motion.div
+                  layoutId="activeSubNavTab"
+                  className="absolute inset-0 bg-white/10 rounded-full"
+                  transition={{ type: "spring", bounce: 0, duration: 0.2 }}
+                />
+              )}
+              <span className="relative z-10 capitalize">{tab}</span>
+            </button>
+          ))}
         </div>
       </div>
 
@@ -615,13 +654,23 @@ export default function Results() {
               )}
             </div>
             
-            <button 
-              onClick={downloadCSV}
-              className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-white text-sm font-medium rounded-lg hover:bg-white/10 transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              Download full report
-            </button>
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={downloadCSV}
+                className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-slate-300 text-sm font-medium rounded-lg hover:bg-white/10 transition-colors"
+                title="Export raw CSV"
+              >
+                <Download className="w-4 h-4" />
+                CSV
+              </button>
+              <button 
+                onClick={downloadPDF}
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#00ffd5] to-[#00b396] text-white text-sm font-medium rounded-lg hover:opacity-90 transition-colors shadow-[0_0_15px_rgba(34,211,238,0.2)]"
+              >
+                <Download className="w-4 h-4" />
+                PDF Report
+              </button>
+            </div>
           </div>
 
           <div className="bg-[rgba(255,255,255,0.02)] p-4 rounded-xl border border-white/5 flex flex-col md:flex-row gap-4 items-center">
@@ -774,7 +823,7 @@ export default function Results() {
                       <Tooltip 
                         contentStyle={{backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px', color: '#fff'}}
                         labelStyle={{color: '#94a3b8', marginBottom: '4px'}}
-                        formatter={(val: number) => [`${val}/100`, 'Score']}
+                        formatter={(val: any) => [`${val}/100`, 'Score']}
                       />
                       <Line type="monotone" dataKey="score" stroke="#00ffd5" strokeWidth={3} dot={<CustomDot />} activeDot={{ r: 8, fill: '#00b396', stroke: 'none' }} />
                     </LineChart>
@@ -794,7 +843,7 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className={clsx(
+    <motion.div layout className={clsx(
       "rounded-xl border backdrop-blur-[20px] overflow-hidden transition-all",
       finding.status === 'RESOLVED' ? "bg-emerald-900/10 border-emerald-500/20" :
       finding.status === 'IGNORED' ? "bg-white/5 border-white/5 opacity-75" :
@@ -858,8 +907,15 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
         </div>
       </div>
 
+      <AnimatePresence initial={false}>
       {expanded && (
-        <div className="border-t border-white/5 bg-black/20">
+        <motion.div
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: 'auto', opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="border-t border-white/5 bg-black/20 overflow-hidden"
+        >
           <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 border-b border-white/5">
             <div>
               <h5 className="text-xs font-bold uppercase tracking-wider text-[#00b396] mb-3 flex items-center gap-2">
@@ -903,15 +959,16 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
                 {finding.instances.map((inst, idx) => (
                   <div key={inst.id} className="p-4 text-sm font-mono text-slate-300 flex items-start gap-3 hover:bg-white/5 transition-colors">
                     <span className="text-slate-600 select-none min-w-[24px] mt-0.5">{idx + 1}.</span>
-                    <span className="break-all whitespace-pre-wrap">{inst.rawDetail}</span>
+                    <span className="break-all whitespace-pre-wrap">{inst.location}</span>
                   </div>
                 ))}
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
-    </div>
+      </AnimatePresence>
+    </motion.div>
   );
 }
 

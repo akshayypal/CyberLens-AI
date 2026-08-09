@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { ShieldCheck, Plus, ExternalLink, RefreshCw, X, Copy, Check, Globe, ShieldAlert } from 'lucide-react';
 import { useTopbar } from '../context/TopbarContext';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface Domain {
   domain: string;
@@ -60,7 +61,7 @@ export default function Domains() {
         host = 'https://' + host;
       }
       const url = new URL(host);
-      host = url.hostname;
+      host = url.host;
       if (host.startsWith('www.')) host = host.substring(4);
     } catch {
       setError('Invalid domain format');
@@ -134,10 +135,24 @@ export default function Domains() {
       )}
 
       {/* Modal Overlay */}
+      <AnimatePresence>
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[#051114]/80 backdrop-blur-sm" onClick={() => setIsModalOpen(false)}></div>
-          <div className="bg-[#02080a] border border-white/10 rounded-2xl w-full max-w-md relative z-10 shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200">
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="absolute inset-0 bg-[#051114]/80 backdrop-blur-sm" 
+            onClick={() => setIsModalOpen(false)}
+          />
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 10 }}
+            transition={{ type: "spring", bounce: 0, duration: 0.3 }}
+            className="bg-[#02080a] border border-white/10 rounded-2xl w-full max-w-md relative z-10 shadow-2xl overflow-hidden"
+          >
             <div className="p-6 border-b border-white/5 flex items-center justify-between">
               <h3 className="text-lg font-bold text-white">Add New Domain</h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white transition-colors">
@@ -182,9 +197,10 @@ export default function Domains() {
                 </button>
               </div>
             </form>
-          </div>
+          </motion.div>
         </div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

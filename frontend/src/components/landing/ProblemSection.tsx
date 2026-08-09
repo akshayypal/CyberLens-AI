@@ -1,4 +1,7 @@
+import { useRef, useEffect } from 'react';
 import { AlertTriangle, FileX, Clock, Eye } from 'lucide-react';
+import gsap from 'gsap';
+import { getReducedMotion } from '../../lib/smoothScroll';
 
 const painPoints = [
   {
@@ -24,13 +27,45 @@ const painPoints = [
 ];
 
 export default function ProblemSection() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (getReducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.problem-item', {
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 80%',
+        },
+        y: 40,
+        opacity: 0,
+        duration: 0.8,
+        stagger: 0.15,
+        ease: 'power3.out'
+      });
+      
+      gsap.from('.problem-header', {
+        scrollTrigger: {
+          trigger: containerRef.current,
+          start: 'top 85%',
+        },
+        y: 30,
+        opacity: 0,
+        duration: 0.8,
+        ease: 'power3.out'
+      });
+    }, containerRef);
+    return () => ctx.revert();
+  }, []);
+
   return (
     <section
       id="problem"
+      ref={containerRef}
       className="py-24 bg-[#041c19]"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-16">
+        <div className="problem-header text-center mb-16">
           <p className="text-[#77f2c1] text-sm font-semibold uppercase tracking-widest mb-4">The problem</p>
           <h2 className="text-3xl sm:text-4xl font-semibold text-white leading-tight">
             Security reports are broken.<br />
@@ -45,7 +80,7 @@ export default function ProblemSection() {
           {painPoints.map((p) => (
             <div
               key={p.headline}
-              className="bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-6 flex flex-col gap-4 border border-white/5 shadow-sm"
+              className="problem-item bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-6 flex flex-col gap-4 border border-white/5 shadow-sm"
             >
               <div className="p-3 rounded-xl w-fit bg-[#77f2c1]/10 border border-[#77f2c1]/20">
                 {p.icon}

@@ -1,5 +1,8 @@
+import { useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Globe, ShieldCheck, BarChart2, ArrowRight } from 'lucide-react';
+import gsap from 'gsap';
+import { getReducedMotion } from '../../lib/smoothScroll';
 
 const steps = [
   {
@@ -27,12 +30,49 @@ const steps = [
 ];
 
 export default function HowItWorks() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (getReducedMotion()) return;
+    const ctx = gsap.context(() => {
+      // Pin the section and scrub the cards fading in sequentially
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: 'top top',
+          end: '+=1000',
+          pin: true,
+          scrub: 1,
+        }
+      });
+      
+      // Set initial state
+      gsap.set('.step-card', { opacity: 0.2, y: 20 });
+      gsap.set('.connecting-line-active', { scaleX: 0, transformOrigin: 'left center' });
+      gsap.set('.connecting-arrow', { opacity: 0 });
+      
+      // Animate each step
+      tl.to('.step-card-0', { opacity: 1, y: 0, duration: 1 })
+        .to('.connecting-line-active', { scaleX: 0.5, duration: 1 }, "-=0.5")
+        .to('.connecting-arrow-0', { opacity: 1, duration: 0.2 }, "-=0.2")
+        .to('.step-card-1', { opacity: 1, y: 0, duration: 1 })
+        .to('.connecting-line-active', { scaleX: 1, duration: 1 }, "-=0.5")
+        .to('.connecting-arrow-1', { opacity: 1, duration: 0.2 }, "-=0.2")
+        .to('.step-card-2', { opacity: 1, y: 0, duration: 1 });
+        
+    }, sectionRef);
+    
+    return () => ctx.revert();
+  }, []);
+
   return (
     <section
       id="how-it-works"
-      className="py-24 bg-[#041c19]"
+      ref={sectionRef}
+      className="py-24 bg-[#041c19] min-h-screen flex flex-col justify-center"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div ref={containerRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="text-center mb-16">
           <p className="text-[#77f2c1] text-sm font-semibold uppercase tracking-widest mb-4">How it works</p>
           <h2 className="text-3xl sm:text-4xl font-semibold text-white">
@@ -42,23 +82,28 @@ export default function HowItWorks() {
         </div>
 
         {/* Step cards + connecting line */}
-        <div className="relative">
+        <div className="relative mt-8">
           {/* Connecting line (desktop only) */}
           <div
             className="hidden lg:block absolute top-12 left-[calc(16.6%+2rem)] right-[calc(16.6%+2rem)] h-px"
-            style={{ background: 'linear-gradient(90deg, rgba(119,242,193,0.3), rgba(119,242,193,0.1))' }}
+            style={{ background: 'rgba(119,242,193,0.1)' }}
+          />
+          {/* Active connecting line */}
+          <div
+            className="connecting-line-active hidden lg:block absolute top-12 left-[calc(16.6%+2rem)] right-[calc(16.6%+2rem)] h-px"
+            style={{ background: 'linear-gradient(90deg, #77f2c1, #77f2c1)' }}
           />
           <div className="hidden lg:flex absolute top-8 left-[calc(16.6%+2rem)] right-[calc(16.6%+2rem)] justify-between pointer-events-none">
             {[0, 1].map((i) => (
-              <ArrowRight key={i} className="w-5 h-5 text-[#77f2c1]/40 -translate-y-1" />
+              <ArrowRight key={i} className={`connecting-arrow connecting-arrow-${i} w-5 h-5 text-[#77f2c1] -translate-y-1`} />
             ))}
           </div>
 
           <div className="grid lg:grid-cols-3 gap-6">
-            {steps.map((step) => (
+            {steps.map((step, index) => (
               <div
                 key={step.num}
-                className="bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-7 flex flex-col gap-4 relative border border-white/5 shadow-sm"
+                className={`step-card step-card-${index} bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-7 flex flex-col gap-4 relative border border-white/5 shadow-sm`}
               >
                 {/* Number badge */}
                 <div className="flex items-center gap-3 mb-2">

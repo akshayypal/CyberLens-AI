@@ -63,12 +63,23 @@ export default function Home() {
 
   const handleScanSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url) return;
+    
+    let submitUrl = url.trim();
+    if (!submitUrl) return;
+
+    if (!submitUrl.includes('.') && submitUrl !== 'localhost' && !submitUrl.includes('localhost:')) {
+      setError("Please enter a valid URL or domain (e.g., google.com).");
+      return;
+    }
+
+    if (!/^https?:\/\//i.test(submitUrl)) {
+      submitUrl = 'https://' + submitUrl;
+    }
     
     setIsSubmitting(true);
     setError(null);
     try {
-      const res = await axios.post('/api/scans', { url, active: activeScan });
+      const res = await axios.post('/api/scans', { url: submitUrl, active: activeScan });
       navigate(`/app/scans/${res.data.id}`);
     } catch (err: any) {
       if (err.response?.status === 403) {

@@ -33,5 +33,6 @@ public class GroupedFindingDto {
     public static class FindingInstanceDto {
         private UUID id;
         private String rawDetail;
+        private String location;
     }
 }

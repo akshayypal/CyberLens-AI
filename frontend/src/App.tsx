@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import Landing from './components/landing/Landing';
+import React, { Suspense } from 'react';
+const Landing = React.lazy(() => import('./components/landing/Landing'));
 import Home from './pages/Home';
 import History from './pages/History';
 import Results from './pages/Results';
@@ -17,7 +18,9 @@ function App() {
       <AuthProvider>
         <Routes>
           {/* Public landing */}
-          <Route path="/" element={<Landing />} />
+          <Route path="/" element={<Suspense fallback={<div className="min-h-screen bg-[#041c19]" />}>
+            <Landing />
+          </Suspense>} />
 
           {/* Auth routes */}
           <Route path="/login" element={<Login />} />

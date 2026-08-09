@@ -23,12 +23,14 @@ public class ScanController {
     private final FindingRepository findingRepository;
     private final UserRepository userRepository;
     private final ScanRepository scanRepository;
+    private final ReportService reportService;
 
-    public ScanController(ScanService scanService, FindingRepository findingRepository, UserRepository userRepository, ScanRepository scanRepository) {
+    public ScanController(ScanService scanService, FindingRepository findingRepository, UserRepository userRepository, ScanRepository scanRepository, ReportService reportService) {
         this.scanService = scanService;
         this.findingRepository = findingRepository;
         this.userRepository = userRepository;
         this.scanRepository = scanRepository;
+        this.reportService = reportService;
     }
 
     @SuppressWarnings("null")
@@ -149,36 +151,7 @@ public class ScanController {
             }
             List<Finding> findings = findingRepository.findByScanId(id);
 
-            Map<String, List<Finding>> grouped = findings.stream()
-                    .collect(java.util.stream.Collectors.groupingBy(com.cyberlens.finding.FindingSignature::computeSignature));
-
-            List<com.cyberlens.scan.dto.GroupedFindingDto> result = grouped.entrySet().stream().map(entry -> {
-                String signature = entry.getKey();
-                List<Finding> groupFindings = entry.getValue();
-                Finding first = groupFindings.get(0);
-
-                List<com.cyberlens.scan.dto.GroupedFindingDto.FindingInstanceDto> instances = groupFindings.stream()
-                        .map(f -> new com.cyberlens.scan.dto.GroupedFindingDto.FindingInstanceDto(f.getId(), f.getRawDetail()))
-                        .collect(java.util.stream.Collectors.toList());
-
-                return com.cyberlens.scan.dto.GroupedFindingDto.builder()
-                        .signature(signature)
-                        .category(first.getCategory())
-                        .owaspCategory(first.getOwaspCategory())
-                        .source(first.getSource())
-                        .severity(first.getSeverity())
-                        .status(first.getStatus())
-                        .aiExplanation(first.getAiExplanation())
-                        .remediation(first.getRemediation())
-                        .count(instances.size())
-                        .instances(instances)
-                        .build();
-            }).collect(java.util.stream.Collectors.toList());
-
-            result.sort(java.util.Comparator
-                    .<com.cyberlens.scan.dto.GroupedFindingDto, Integer>comparing(g -> getSeverityWeight(g.getSeverity()))
-                    .reversed()
-                    .thenComparing(java.util.Comparator.comparingInt(com.cyberlens.scan.dto.GroupedFindingDto::getCount).reversed()));
+            List<com.cyberlens.scan.dto.GroupedFindingDto> result = FindingGroupUtil.groupFindings(findings);
 
             return ResponseEntity.ok(result);
         } catch (IllegalArgumentException e) {
@@ -226,16 +199,7 @@ public class ScanController {
         }
     }
 
-    private int getSeverityWeight(com.cyberlens.common.Severity severity) {
-        if (severity == null) return 0;
-        return switch (severity) {
-            case CRITICAL -> 5;
-            case HIGH -> 4;
-            case MEDIUM -> 3;
-            case LOW -> 2;
-            case INFO -> 1;
-        };
-    }
+
 
     @PatchMapping("/{id}/findings/status")
     public ResponseEntity<Void> updateFindingStatus(
@@ -274,6 +238,24 @@ public class ScanController {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
             return ResponseEntity.badRequest().build();
+        }
+    }
+
+    @GetMapping("/{id}/report/pdf")
+    public ResponseEntity<byte[]> getPdfReport(@PathVariable UUID id) {
+        try {
+            byte[] pdfBytes = reportService.generatePdfReport(id, getCurrentUser());
+            org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_PDF);
+            headers.setContentDispositionFormData("attachment", "cyberlens-report-" + id + ".pdf");
+            return new ResponseEntity<>(pdfBytes, headers, HttpStatus.OK);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().build();
         }
     }
 

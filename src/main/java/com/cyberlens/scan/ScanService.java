@@ -28,11 +28,14 @@ public class ScanService {
     @SuppressWarnings("null")
     @Transactional
     public Scan createScan(String url, boolean active, User user) {
-        // Basic URL validation
         String host = null;
         try {
-            host = new URI(url).getHost();
+            URI uri = new URI(url);
+            host = uri.getHost();
             if (host == null) throw new URISyntaxException(url, "Host is null");
+            if (uri.getPort() != -1 && uri.getPort() != 80 && uri.getPort() != 443) {
+                host = host + ":" + uri.getPort();
+            }
         } catch (URISyntaxException e) {
             throw new IllegalArgumentException("Invalid URL provided");
         }

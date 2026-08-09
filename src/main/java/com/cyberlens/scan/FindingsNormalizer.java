@@ -37,6 +37,16 @@ public class FindingsNormalizer {
                 String name = alert.path("alert").asText();
                 String risk = alert.path("risk").asText();
                 String desc = alert.path("description").asText();
+                String url = alert.path("url").asText("");
+                String param = alert.path("param").asText("");
+                
+                String location = url;
+                if (!param.isEmpty()) {
+                    location += " (Param: " + param + ")";
+                }
+                if (location.isEmpty()) {
+                    location = scan.getUrl();
+                }
                 
                 Severity severity = mapZapRisk(risk, name);
                 
@@ -47,6 +57,7 @@ public class FindingsNormalizer {
                         .owaspCategory(owaspMapper.mapCategory(name))
                         .severity(severity)
                         .rawDetail(desc)
+                        .location(location)
                         .build();
                 findings.add(finding);
             }
@@ -87,6 +98,7 @@ public class FindingsNormalizer {
                     .owaspCategory(owaspMapper.mapCategory("Insecure SSL Configuration"))
                     .severity(severity)
                     .rawDetail("SSL Labs grade: " + sslGrade)
+                    .location(scan.getUrl())
                     .build());
         }
         return findings;
@@ -116,6 +128,7 @@ public class FindingsNormalizer {
                     .owaspCategory(owaspMapper.mapCategory("Missing Security Header"))
                     .severity(Severity.LOW)
                     .rawDetail("Missing header: " + missingHeader)
+                    .location(scan.getUrl())
                     .build());
         }
 
@@ -129,10 +142,11 @@ public class FindingsNormalizer {
                 findings.add(Finding.builder()
                         .scan(scan)
                         .source(FindingSource.COOKIE)
-                        .category("Insecure Cookie")
-                        .owaspCategory(owaspMapper.mapCategory("Insecure Cookie"))
+                        .category("Insecure Cookie Configuration")
+                        .owaspCategory(owaspMapper.mapCategory("Insecure Cookie Configuration"))
                         .severity(Severity.LOW)
                         .rawDetail("Cookie '" + cookie.getName() + "' is missing attributes: " + String.join(", ", missingFlags))
+                        .location(scan.getUrl())
                         .build());
             }
         }
