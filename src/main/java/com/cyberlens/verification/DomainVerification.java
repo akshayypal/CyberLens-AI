@@ -1,5 +1,6 @@
 package com.cyberlens.verification;
 
+import com.cyberlens.user.User;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -27,4 +28,8 @@ public class DomainVerification {
 
     @Column(name = "verified_at")
     private ZonedDateTime verifiedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
 }

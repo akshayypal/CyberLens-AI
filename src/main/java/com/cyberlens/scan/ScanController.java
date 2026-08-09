@@ -2,16 +2,20 @@ package com.cyberlens.scan;
 
 import com.cyberlens.finding.Finding;
 import com.cyberlens.finding.FindingRepository;
+import com.cyberlens.user.User;
+import com.cyberlens.user.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/scans")
@@ -19,26 +23,98 @@ public class ScanController {
 
     private final ScanService scanService;
     private final FindingRepository findingRepository;
-    public ScanController(ScanService scanService, FindingRepository findingRepository) {
+    private final UserRepository userRepository;
+    private final ScanRepository scanRepository;
+
+    public ScanController(ScanService scanService, FindingRepository findingRepository, UserRepository userRepository, ScanRepository scanRepository) {
         this.scanService = scanService;
         this.findingRepository = findingRepository;
+        this.userRepository = userRepository;
+        this.scanRepository = scanRepository;
+    }
+
+    private User getCurrentUser() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal().equals("anonymousUser")) {
+            return null;
+        }
+        try {
+            String principalStr;
+            if (auth.getPrincipal() instanceof org.springframework.security.core.userdetails.UserDetails) {
+                principalStr = ((org.springframework.security.core.userdetails.UserDetails) auth.getPrincipal()).getUsername();
+            } else {
+                principalStr = auth.getPrincipal().toString();
+            }
+            UUID userId = UUID.fromString(principalStr);
+            return userRepository.findById(userId).orElse(null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean isOwner(Scan scan, User user) {
+        if (scan.getUser() == null) return false;
+        if (user == null) return false;
+        return scan.getUser().getId().equals(user.getId());
+    }
+
+    private boolean canAccessScan(Scan scan, User currentUser) {
+        if (scan.isPublic()) {
+            return true;
+        }
+        return isOwner(scan, currentUser);
     }
 
     @PostMapping
-    public ResponseEntity<Scan> createScan(@RequestBody Map<String, String> request) {
-        String url = request.get("url");
+    public ResponseEntity<Scan> createScan(@RequestBody Map<String, Object> request) {
+        String url = (String) request.get("url");
         if (url == null || url.trim().isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        Scan scan = scanService.createScan(url);
-        return ResponseEntity.status(HttpStatus.CREATED).body(scan);
+        
+        boolean active = false;
+        if (request.containsKey("active")) {
+            Object activeObj = request.get("active");
+            if (activeObj instanceof Boolean) {
+                active = (Boolean) activeObj;
+            } else if (activeObj instanceof String) {
+                active = Boolean.parseBoolean((String) activeObj);
+            }
+        }
+        
+        try {
+            Scan scan = scanService.createScan(url, active, getCurrentUser());
+            return ResponseEntity.status(HttpStatus.CREATED).body(scan);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Scan> getScan(@PathVariable UUID id) {
         try {
             Scan scan = scanService.getScan(id);
+            if (!canAccessScan(scan, getCurrentUser())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             return ResponseEntity.ok(scan);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PatchMapping("/{id}/visibility")
+    public ResponseEntity<Void> updateVisibility(@PathVariable UUID id, @RequestBody Map<String, Boolean> request) {
+        try {
+            Scan scan = scanService.getScan(id);
+            if (!isOwner(scan, getCurrentUser())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+            if (request.containsKey("isPublic")) {
+                scan.setPublic(request.get("isPublic"));
+                scanRepository.save(scan);
+            }
+            return ResponseEntity.ok().build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
@@ -47,8 +123,10 @@ public class ScanController {
     @GetMapping("/{id}/findings")
     public ResponseEntity<List<Finding>> getFindings(@PathVariable UUID id) {
         try {
-            // Verify scan exists
-            scanService.getScan(id);
+            Scan scan = scanService.getScan(id);
+            if (!canAccessScan(scan, getCurrentUser())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             List<Finding> findings = findingRepository.findByScanId(id);
             return ResponseEntity.ok(findings);
         } catch (IllegalArgumentException e) {
@@ -60,7 +138,10 @@ public class ScanController {
     @SuppressWarnings("null")
     public ResponseEntity<List<com.cyberlens.scan.dto.GroupedFindingDto>> getGroupedFindings(@PathVariable UUID id) {
         try {
-            scanService.getScan(id);
+            Scan scan = scanService.getScan(id);
+            if (!canAccessScan(scan, getCurrentUser())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             List<Finding> findings = findingRepository.findByScanId(id);
 
             Map<String, List<Finding>> grouped = findings.stream()
@@ -89,7 +170,6 @@ public class ScanController {
                         .build();
             }).collect(java.util.stream.Collectors.toList());
 
-            // Sort by severity (Critical > High > Medium > Low > Info) then by count
             result.sort(java.util.Comparator
                     .<com.cyberlens.scan.dto.GroupedFindingDto, Integer>comparing(g -> getSeverityWeight(g.getSeverity()))
                     .reversed()
@@ -104,7 +184,10 @@ public class ScanController {
     @GetMapping("/{id}/findings/summary")
     public ResponseEntity<java.util.Map<String, Object>> getFindingsSummary(@PathVariable UUID id) {
         try {
-            scanService.getScan(id);
+            Scan scan = scanService.getScan(id);
+            if (!canAccessScan(scan, getCurrentUser())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             List<Finding> findings = findingRepository.findByScanId(id);
 
             java.util.Map<String, Long> severityCounts = findings.stream()
@@ -155,7 +238,10 @@ public class ScanController {
             @RequestBody Map<String, String> request
     ) {
         try {
-            scanService.getScan(id);
+            Scan scan = scanService.getScan(id);
+            if (!canAccessScan(scan, getCurrentUser())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
             String signature = request.get("signature");
             String statusStr = request.get("status");
             if (signature == null || statusStr == null) {
@@ -186,11 +272,15 @@ public class ScanController {
         }
     }
 
-    @GetMapping
+    @GetMapping("/history")
     public ResponseEntity<Page<Scan>> getScanHistory(
             @PageableDefault(size = 10) Pageable pageable
     ) {
-        Page<Scan> scans = scanService.getScanHistory(pageable);
-        return ResponseEntity.ok(scans);
+        User user = getCurrentUser();
+        if (user != null) {
+            return ResponseEntity.ok(scanService.getScanHistoryByUser(user.getId(), pageable));
+        } else {
+            return ResponseEntity.ok(scanService.getScanHistory(pageable));
+        }
     }
 }

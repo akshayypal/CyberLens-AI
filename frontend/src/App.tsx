@@ -5,11 +5,14 @@ import History from './pages/History';
 import Results from './pages/Results';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
-import { Shield, LayoutDashboard, History as HistoryIcon } from 'lucide-react';
+import Domains from './pages/Domains';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { Shield, LayoutDashboard, History as HistoryIcon, Globe, LogOut } from 'lucide-react';
 
 /** Inner nav bar used only within the /app/* section */
 function AppNavbar() {
   const location = useLocation();
+  const { isAuthenticated, logout } = useAuth();
 
   return (
     <header className="bg-navy-950 text-white sticky top-0 z-50 border-b border-white/10">
@@ -46,6 +49,35 @@ function AppNavbar() {
             <HistoryIcon className="w-4 h-4" />
             History
           </Link>
+          {isAuthenticated && (
+            <Link
+              to="/app/domains"
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                location.pathname === '/app/domains'
+                  ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30'
+                  : 'text-white/60 hover:text-white hover:bg-white/5'
+              }`}
+            >
+              <Globe className="w-4 h-4" />
+              Domains
+            </Link>
+          )}
+          {isAuthenticated ? (
+            <button
+              onClick={logout}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium text-red-400 hover:bg-red-400/10 transition-colors ml-2"
+            >
+              <LogOut className="w-4 h-4" />
+              Logout
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-[#00ffd5] text-[#051114] hover:bg-[#00b396] transition-colors ml-2"
+            >
+              Sign In
+            </Link>
+          )}
         </nav>
       </div>
     </header>
@@ -71,40 +103,50 @@ function AppShell({ children }: { children: React.ReactNode }) {
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        {/* Public landing */}
-        <Route path="/" element={<Landing />} />
+      <AuthProvider>
+        <Routes>
+          {/* Public landing */}
+          <Route path="/" element={<Landing />} />
 
-        {/* Auth placeholders */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/signup" element={<Signup />} />
+          {/* Auth routes */}
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
 
-        {/* App section — all wrapped in the AppShell */}
-        <Route
-          path="/app"
-          element={
-            <AppShell>
-              <Home />
-            </AppShell>
-          }
-        />
-        <Route
-          path="/app/history"
-          element={
-            <AppShell>
-              <History />
-            </AppShell>
-          }
-        />
-        <Route
-          path="/app/scans/:id"
-          element={
-            <AppShell>
-              <Results />
-            </AppShell>
-          }
-        />
-      </Routes>
+          {/* App section — all wrapped in the AppShell */}
+          <Route
+            path="/app"
+            element={
+              <AppShell>
+                <Home />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/app/history"
+            element={
+              <AppShell>
+                <History />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/app/scans/:id"
+            element={
+              <AppShell>
+                <Results />
+              </AppShell>
+            }
+          />
+          <Route
+            path="/app/domains"
+            element={
+              <AppShell>
+                <Domains />
+              </AppShell>
+            }
+          />
+        </Routes>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

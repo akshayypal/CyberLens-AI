@@ -2,6 +2,7 @@ package com.cyberlens.scan;
 
 import com.cyberlens.common.ScanStatus;
 import com.cyberlens.score.ScoreBreakdown;
+import com.cyberlens.user.User;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -52,4 +53,12 @@ public class Scan {
 
     @OneToOne(mappedBy = "scan", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private ScoreBreakdown scoreBreakdown;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User user;
+
+    @Column(name = "is_public", nullable = false)
+    @Builder.Default
+    private boolean isPublic = true;
 }

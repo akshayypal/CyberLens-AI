@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Shield, Menu, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 
 export default function Navbar() {
+  const { isAuthenticated } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
@@ -33,11 +35,10 @@ export default function Navbar() {
   return (
     <>
       <header className={`fixed top-0 left-0 right-0 z-50 px-4 transition-all duration-300 ${scrolled ? 'pt-4' : 'pt-6'}`}>
-        <div className={`max-w-[1200px] mx-auto rounded-full px-6 py-3.5 flex items-center justify-between border transition-all duration-300 ${
-          scrolled 
-            ? 'bg-[#112a27]/60 backdrop-blur-lg border-[#77f2c1]/20 shadow-lg' 
+        <div className={`max-w-[1200px] mx-auto rounded-full px-6 py-3.5 flex items-center justify-between border transition-all duration-300 ${scrolled
+            ? 'bg-[#112a27]/60 backdrop-blur-lg border-[#77f2c1]/20 shadow-lg'
             : 'bg-[#112a27] border-white/5'
-        }`}>
+          }`}>
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-white" />
@@ -60,13 +61,30 @@ export default function Navbar() {
           </nav>
 
           {/* Desktop CTA */}
-          <div className="hidden md:flex items-center">
-            <Link
-              to="/app"
-              className="bg-white text-[#041c19] hover:bg-white/90 text-sm font-semibold px-5 py-2 rounded-full transition-colors"
-            >
-              Dashboard
-            </Link>
+          <div className="hidden md:flex items-center gap-3">
+            {isAuthenticated ? (
+              <Link
+                to="/app"
+                className="bg-white text-[#041c19] hover:bg-white/90 text-sm font-semibold px-5 py-2 rounded-full transition-colors"
+              >
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="text-white hover:text-[#77f2c1] text-sm font-semibold px-4 py-2 transition-colors"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/signup"
+                  className="bg-white text-[#041c19] hover:bg-white/90 text-sm font-semibold px-5 py-2 rounded-full transition-colors"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
           </div>
 
           {/* Hamburger (mobile) */}
@@ -82,9 +100,8 @@ export default function Navbar() {
 
       {/* Mobile Full-Screen Overlay */}
       <div
-        className={`fixed inset-0 z-[60] transition-all duration-300 md:hidden ${
-          mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
-        }`}
+        className={`fixed inset-0 z-[60] transition-all duration-300 md:hidden ${mobileOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
         style={{
           background: 'rgba(4, 28, 25, 0.97)',
           backdropFilter: 'blur(24px)',
@@ -123,12 +140,29 @@ export default function Navbar() {
 
           {/* Mobile CTAs */}
           <div className="flex flex-col gap-3 mt-auto">
-            <Link
-              to="/app"
-              className="w-full text-center py-3.5 bg-white text-[#041c19] rounded-full font-bold text-lg"
-            >
-              Dashboard
-            </Link>
+            {isAuthenticated ? (
+              <Link
+                to="/app"
+                className="w-full text-center py-3.5 bg-white text-[#041c19] rounded-full font-bold text-lg"
+              >
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="w-full text-center py-3.5 border border-white/20 text-white rounded-full font-bold text-lg transition-colors"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/signup"
+                  className="w-full text-center py-3.5 bg-white text-[#041c19] rounded-full font-bold text-lg transition-colors"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>

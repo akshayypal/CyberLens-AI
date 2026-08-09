@@ -20,19 +20,32 @@ import java.util.Map;
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    // Separate caches for different endpoints
+    private final Map<String, Bucket> scanCache = new ConcurrentHashMap<>();
+    private final Map<String, Bucket> loginCache = new ConcurrentHashMap<>();
+    private final Map<String, Bucket> signupCache = new ConcurrentHashMap<>();
 
-    private Bucket newBucket() {
-        // Allow 5 requests per hour
-        Bandwidth limit = Bandwidth.builder()
-                .capacity(5)
-                .refillIntervally(5, Duration.ofHours(1))
-                .build();
+    private Bucket newScanBucket() {
+        Bandwidth limit = Bandwidth.builder().capacity(5).refillIntervally(5, Duration.ofHours(1)).build();
         return Bucket.builder().addLimit(limit).build();
     }
 
-    private Bucket resolveBucket(String ip) {
-        return cache.computeIfAbsent(ip, k -> newBucket());
+    private Bucket newLoginBucket() {
+        Bandwidth limit = Bandwidth.builder().capacity(10).refillIntervally(10, Duration.ofHours(1)).build();
+        return Bucket.builder().addLimit(limit).build();
+    }
+
+    private Bucket newSignupBucket() {
+        Bandwidth limit = Bandwidth.builder().capacity(5).refillIntervally(5, Duration.ofHours(1)).build();
+        return Bucket.builder().addLimit(limit).build();
+    }
+
+    private String getClientIP(HttpServletRequest request) {
+        String ip = request.getHeader("X-Forwarded-For");
+        if (ip == null || ip.isEmpty()) {
+            ip = request.getRemoteAddr();
+        }
+        return ip;
     }
 
     @Override
@@ -40,21 +53,33 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         
-        if (request.getRequestURI().equals("/api/scans") && request.getMethod().equals(HttpMethod.POST.name())) {
-            String ip = request.getHeader("X-Forwarded-For");
-            if (ip == null || ip.isEmpty()) {
-                ip = request.getRemoteAddr();
-            }
+        String uri = request.getRequestURI();
+        String method = request.getMethod();
+        String ip = getClientIP(request);
 
-            Bucket bucket = resolveBucket(ip);
-            if (bucket.tryConsume(1)) {
-                filterChain.doFilter(request, response);
-            } else {
+        if (uri.equals("/api/scans") && method.equals(HttpMethod.POST.name())) {
+            Bucket bucket = scanCache.computeIfAbsent(ip, k -> newScanBucket());
+            if (!bucket.tryConsume(1)) {
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                 response.getWriter().write("Too many scan requests. Please try again later.");
+                return;
             }
-        } else {
-            filterChain.doFilter(request, response);
+        } else if (uri.equals("/api/auth/login") && method.equals(HttpMethod.POST.name())) {
+            Bucket bucket = loginCache.computeIfAbsent(ip, k -> newLoginBucket());
+            if (!bucket.tryConsume(1)) {
+                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                response.getWriter().write("Too many login attempts. Please try again later.");
+                return;
+            }
+        } else if (uri.equals("/api/auth/signup") && method.equals(HttpMethod.POST.name())) {
+            Bucket bucket = signupCache.computeIfAbsent(ip, k -> newSignupBucket());
+            if (!bucket.tryConsume(1)) {
+                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                response.getWriter().write("Too many signup attempts. Please try again later.");
+                return;
+            }
         }
+
+        filterChain.doFilter(request, response);
     }
 }

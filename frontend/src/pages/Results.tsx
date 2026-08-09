@@ -2,8 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import axios from 'axios';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, Legend, LineChart, Line, CartesianGrid } from 'recharts';
-import { ShieldAlert, ShieldCheck, Info, Loader2, ChevronDown, ChevronUp, AlertTriangle, Download, Search, Filter, CheckCircle2 } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Info, Loader2, ChevronDown, ChevronUp, AlertTriangle, Download, Search, Filter, CheckCircle2, Globe, Lock } from 'lucide-react';
 import clsx from 'clsx';
+import { useAuth } from '../context/AuthContext';
 
 interface Scan {
   id: string;
@@ -14,6 +15,7 @@ interface Scan {
   completedAt: string | null;
   overallScore: number | null;
   executiveSummary: string | null;
+  public: boolean;
 }
 
 interface ScoreResponse {
@@ -58,6 +60,8 @@ export default function Results() {
   const [history, setHistory] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   const tiers = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 
@@ -118,6 +122,23 @@ export default function Results() {
 
     return () => clearInterval(intervalId);
   }, [id]);
+
+  const toggleVisibility = async () => {
+    if (!scan) return;
+    setTogglingVisibility(true);
+    try {
+      await axios.patch(`/api/scans/${id}/visibility`, { isPublic: !scan.public });
+      setScan({ ...scan, public: !scan.public });
+    } catch (err: any) {
+      if (err.response?.status === 403) {
+        alert("Only the scan owner can change its visibility.");
+      } else {
+        alert("Failed to update visibility.");
+      }
+    } finally {
+      setTogglingVisibility(false);
+    }
+  };
 
   const downloadCSV = async () => {
     try {
@@ -442,6 +463,16 @@ export default function Results() {
               </div>
             </div>
             <p className="mt-4 font-medium text-slate-600 break-all">{scan.url}</p>
+            {isAuthenticated && (
+              <button
+                onClick={toggleVisibility}
+                disabled={togglingVisibility}
+                className="mt-4 flex items-center justify-center gap-2 px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+              >
+                {togglingVisibility ? <Loader2 size={16} className="animate-spin" /> : (scan.public ? <Globe size={16} className="text-green-600" /> : <Lock size={16} className="text-amber-600" />)}
+                {scan.public ? 'Public Scan (Click to make Private)' : 'Private Scan (Click to make Public)'}
+              </button>
+            )}
           </div>
 
           <div className="p-8 col-span-2 flex flex-col">

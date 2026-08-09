@@ -1,6 +1,8 @@
 package com.cyberlens.scan;
 
 import com.cyberlens.scan.zap.ZapClient;
+import com.cyberlens.user.User;
+import com.cyberlens.user.UserRepository;
 import com.cyberlens.verification.DomainVerification;
 import com.cyberlens.verification.DomainVerificationRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,12 +24,16 @@ class ScanVerificationIntegrationTest {
     @Autowired
     private DomainVerificationRepository verificationRepository;
 
+    @Autowired
+    private UserRepository userRepository;
+
     @MockBean
     private ZapClient zapClient;
 
     @BeforeEach
     void setUp() {
         verificationRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     @Test
@@ -35,7 +41,7 @@ class ScanVerificationIntegrationTest {
         String unverifiedUrl = "https://example.com/";
 
         // Execute scan
-        scanService.createScan(unverifiedUrl);
+        scanService.createScan(unverifiedUrl, false, null);
 
         // Wait for async execution to complete
         Thread.sleep(1000); 
@@ -53,15 +59,21 @@ class ScanVerificationIntegrationTest {
         String verifiedUrl = "https://verified.com/";
         String host = "verified.com";
 
+        User user = new User();
+        user.setEmail("test@test.com");
+        user.setPasswordHash("hash");
+        user = userRepository.save(user);
+
         // Pre-verify domain
         DomainVerification verification = new DomainVerification();
         verification.setDomain(host);
         verification.setVerifiedAt(java.time.ZonedDateTime.now());
         verification.setVerificationToken("test-token");
+        verification.setUser(user);
         verificationRepository.save(verification);
 
         // Execute scan
-        scanService.createScan(verifiedUrl);
+        scanService.createScan(verifiedUrl, true, user);
 
         // Wait for async execution to complete
         Thread.sleep(1000); 
