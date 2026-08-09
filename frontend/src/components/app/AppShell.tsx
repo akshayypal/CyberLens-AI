@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { Shield, LayoutDashboard, History, Globe, LogOut, Menu, X } from 'lucide-react';
+import { Shield, LayoutDashboard, History, Globe, LogOut, Menu, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTopbar } from '../../context/TopbarContext';
 import clsx from 'clsx';
 
@@ -11,6 +11,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { topbarAction } = useTopbar();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Close mobile menu on route change
   useEffect(() => {
@@ -38,14 +39,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const NavContent = () => (
     <>
-      <div className="flex items-center gap-3 px-6 py-6 border-b border-white/5">
+      <Link to="/" className="flex items-center gap-3 px-6 py-6 border-b border-white/5 hover:bg-white/5 transition-colors">
         <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#00ffd5] to-[#00b396] flex items-center justify-center flex-shrink-0">
           <Shield className="w-5 h-5 text-white" />
         </div>
-        <span className="font-bold text-lg tracking-tight text-white md:hidden lg:block truncate">
+        <span className={clsx("font-bold text-lg tracking-tight text-white truncate", isCollapsed ? "md:hidden" : "md:hidden lg:block")}>
           Cyber<span className="text-transparent bg-clip-text bg-gradient-to-r from-[#00ffd5] to-[#00b396]">Lens</span>
         </span>
-      </div>
+      </Link>
 
       <nav className="flex-1 py-6 flex flex-col gap-2 px-3">
         {navItems.map((item) => {
@@ -71,7 +72,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 "w-5 h-5 flex-shrink-0 transition-colors",
                 isActive ? "text-[#00b396]" : "group-hover:text-white"
               )} />
-              <span className="font-medium md:hidden lg:block truncate">{item.name}</span>
+              <span className={clsx("font-medium truncate", isCollapsed ? "md:hidden" : "md:hidden lg:block")}>{item.name}</span>
             </Link>
           );
         })}
@@ -84,31 +85,31 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <div className="w-8 h-8 rounded-full bg-[#1e293b] border border-white/10 flex items-center justify-center flex-shrink-0 text-white font-bold text-xs">
                 {getInitials(user?.email)}
               </div>
-              <span className="text-sm font-medium text-slate-300 truncate md:hidden lg:block">
+              <span className={clsx("text-sm font-medium text-slate-300 truncate", isCollapsed ? "md:hidden" : "md:hidden lg:block")}>
                 {user?.email?.split('@')[0]}
               </span>
             </div>
             <button 
               onClick={logout}
               title="Log out"
-              className="text-slate-400 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-400/10 md:hidden lg:block"
+              className={clsx("text-slate-400 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-400/10", isCollapsed ? "md:hidden" : "md:hidden lg:block")}
             >
               <LogOut className="w-4 h-4" />
             </button>
             <button 
               onClick={logout}
               title="Log out"
-              className="hidden md:block lg:hidden text-slate-400 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-400/10"
+              className={clsx("text-slate-400 hover:text-red-400 transition-colors p-2 rounded-lg hover:bg-red-400/10", isCollapsed ? "hidden md:block" : "hidden md:block lg:hidden")}
             >
               <LogOut className="w-5 h-5" />
             </button>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <Link to="/login" className="w-full text-center py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm font-medium transition-colors md:hidden lg:block">
+            <Link to="/login" className={clsx("w-full text-center py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-sm font-medium transition-colors", isCollapsed ? "md:hidden" : "md:hidden lg:block")}>
               Log in
             </Link>
-            <Link to="/login" title="Log in" className="hidden md:flex lg:hidden w-full justify-center py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors">
+            <Link to="/login" title="Log in" className={clsx("w-full justify-center py-2 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors", isCollapsed ? "hidden md:flex" : "hidden md:flex lg:hidden")}>
               <LogOut className="w-5 h-5 rotate-180" />
             </Link>
           </div>
@@ -121,7 +122,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-[#051114] text-slate-200 flex overflow-hidden">
       
       {/* Desktop/Tablet Sidebar */}
-      <aside className="hidden md:flex flex-col w-[72px] lg:w-[260px] bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] border-r border-white/5 transition-all duration-300 flex-shrink-0 h-screen sticky top-0 z-40">
+      <aside className={clsx(
+        "hidden md:flex flex-col bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] border-r border-white/5 transition-all duration-300 flex-shrink-0 h-screen sticky top-0 z-40 relative",
+        isCollapsed ? "w-[72px]" : "w-[72px] lg:w-[260px]"
+      )}>
+        <button 
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className="hidden lg:flex absolute -right-3 top-8 w-6 h-6 bg-[#1e293b] border border-white/10 rounded-full items-center justify-center text-slate-400 hover:text-white transition-colors z-50 hover:bg-[#334155]"
+        >
+          {isCollapsed ? <ChevronRight className="w-4 h-4 ml-0.5" /> : <ChevronLeft className="w-4 h-4 mr-0.5" />}
+        </button>
         <NavContent />
       </aside>
 
