@@ -337,10 +337,10 @@ export default function Results() {
   }
 
   const chartData = score ? [
-    { name: 'Vulnerability (40)', id: 'Vulnerability', score: score.vulnerabilityScore, max: 40 },
+    { name: 'Vulnerability (40)', id: 'ZAP', score: score.vulnerabilityScore, max: 40 },
     { name: 'SSL (25)', id: 'SSL', score: score.sslScore, max: 25 },
-    { name: 'Headers (20)', id: 'Headers', score: score.headerScore, max: 20 },
-    { name: 'Cookies (15)', id: 'Cookies', score: score.cookieScore, max: 15 },
+    { name: 'Headers (20)', id: 'HEADER', score: score.headerScore, max: 20 },
+    { name: 'Cookies (15)', id: 'COOKIE', score: score.cookieScore, max: 15 },
   ] : [];
 
   const getSeverityColor = (severity: string) => {
@@ -381,7 +381,7 @@ export default function Results() {
 
   const filteredFindings = groupedFindings.filter(f => {
     if (!selectedSeverities.has(f.severity)) return false;
-    if (categoryFilter && f.category !== categoryFilter) return false;
+    if (categoryFilter && f.source !== categoryFilter) return false;
     if (statusFilter !== 'ALL' && f.status !== statusFilter) return false;
     
     if (searchQuery) {
@@ -672,9 +672,9 @@ export default function Results() {
             
             {categoryFilter && (
               <div className="flex items-center gap-2">
-                 <span className="text-sm font-medium text-slate-400">Category:</span>
+                 <span className="text-sm font-medium text-slate-400">Source:</span>
                  <span className="px-3 py-1.5 bg-[#00ffd5]/20 text-[#00ffd5] rounded-md text-xs font-bold flex items-center gap-1 border border-[#00ffd5]/30">
-                   {categoryFilter}
+                   {categoryFilter === 'ZAP' ? 'Vulnerability' : categoryFilter === 'HEADER' ? 'Headers' : categoryFilter === 'COOKIE' ? 'Cookies' : 'SSL'}
                    <button onClick={() => setCategoryFilter(null)} className="hover:text-white ml-1">×</button>
                  </span>
               </div>

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Landing from './components/landing/Landing';
 import Home from './pages/Home';
 import History from './pages/History';
@@ -6,8 +6,7 @@ import Results from './pages/Results';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
 import Domains from './pages/Domains';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { Shield, LayoutDashboard, History as HistoryIcon, Globe, LogOut } from 'lucide-react';
+import { AuthProvider } from './context/AuthContext';
 
 import { TopbarProvider } from './context/TopbarContext';
 import AppShell from './components/app/AppShell';

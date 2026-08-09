@@ -3,7 +3,6 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { ShieldCheck, Plus, ExternalLink, RefreshCw, X, Copy, Check, Globe, ShieldAlert } from 'lucide-react';
 import { useTopbar } from '../context/TopbarContext';
-import clsx from 'clsx';
 
 interface Domain {
   domain: string;

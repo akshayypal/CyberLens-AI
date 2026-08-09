@@ -31,13 +31,13 @@ public class ScanController {
         this.scanRepository = scanRepository;
     }
 
+    @SuppressWarnings("null")
     private User getCurrentUser() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth.getPrincipal().equals("anonymousUser")) {
             return null;
         }
         try {
-            @SuppressWarnings("null")
             String principalStr;
             if (auth.getPrincipal() instanceof org.springframework.security.core.userdetails.UserDetails) {
                 principalStr = ((org.springframework.security.core.userdetails.UserDetails) auth.getPrincipal()).getUsername();
