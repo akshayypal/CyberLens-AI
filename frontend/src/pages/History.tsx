@@ -120,7 +120,7 @@ export default function History() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <Link 
-                      to={`/scan/${scan.id}`}
+                      to={`/app/scans/${scan.id}`}
                       className="text-blue-600 font-medium hover:text-blue-800 hover:underline"
                     >
                       View Report

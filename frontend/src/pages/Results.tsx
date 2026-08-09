@@ -96,8 +96,14 @@ export default function Results() {
             
             if (results[0].status === 200) setScore(results[0].data);
             if (results[1].status === 200) setGroupedFindings(results[1].data);
-            if (results[2].status === 200) setSummary(results[2].data);
-            if (results[3] && results[3].status === 200) setHistory(results[3].data);
+            if (results[2].status === 200) {
+              setSummary({
+                severityCounts: results[2].data.severityCounts || [],
+                owaspCategoryCounts: results[2].data.owaspCategoryCounts || [],
+                statusCounts: results[2].data.statusCounts || []
+              });
+            }
+            if (results[3] && results[3].status === 200) setHistory(results[3].data || []);
           }
         }
       } catch (err: any) {

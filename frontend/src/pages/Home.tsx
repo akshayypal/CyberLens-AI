@@ -25,7 +25,7 @@ export default function Home() {
     setError(null);
     try {
       const res = await axios.post('/api/scans', { url });
-      navigate(`/scan/${res.data.id}`);
+      navigate(`/app/scans/${res.data.id}`);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to submit scan. Please try again.');
     } finally {

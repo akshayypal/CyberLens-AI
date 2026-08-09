@@ -20,6 +20,11 @@ export default {
           blue: '#3B82F6',
           cyan: '#22D3EE',
         },
+        hosted: {
+          bg: '#041c19', // deep teal background
+          nav: '#112a27', // lighter teal for navbar
+          mint: '#77f2c1', // bright mint accent
+        }
       },
       backgroundImage: {
         'accent-gradient': 'linear-gradient(135deg, #3B82F6, #22D3EE)',
