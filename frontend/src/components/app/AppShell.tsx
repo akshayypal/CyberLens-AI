@@ -6,7 +6,8 @@ import { useTopbar } from '../../context/TopbarContext';
 import clsx from 'clsx';
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, logout, user } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+  const user = { email: 'user@example.com' };
   const location = useLocation();
   const { topbarAction } = useTopbar();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -18,7 +19,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { name: 'New Scan', path: '/app', icon: LayoutDashboard, exact: true },
-    { name: 'History', path: '/app/history', icon: History, exact: false },
+    { name: 'History', path: '/app/history', icon: History, exact: false, requiresAuth: true },
     { name: 'Domains', path: '/app/domains', icon: Globe, exact: false, requiresAuth: true },
   ];
 
@@ -164,3 +165,4 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+

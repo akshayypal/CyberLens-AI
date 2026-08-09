@@ -32,7 +32,7 @@ export default function Home() {
       setIsLoadingMetrics(true);
       try {
         const [scansRes, domainsRes] = await Promise.allSettled([
-          axios.get('/api/scans?page=0&size=50'),
+          axios.get('/api/scans/history?page=0&size=50'),
           isAuthenticated ? axios.get('/api/domains') : Promise.resolve({ data: [] })
         ]);
 
@@ -195,29 +195,31 @@ export default function Home() {
       </div>
 
       {/* Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center justify-center text-center">
-           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-2">Total Scans</h3>
-           <div className="text-4xl font-bold text-white">
-             {isLoadingMetrics ? <Loader2 className="w-8 h-8 animate-spin text-slate-600" /> : totalScans}
-           </div>
+      {isAuthenticated && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center justify-center text-center">
+             <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-2">Total Scans</h3>
+             <div className="text-4xl font-bold text-white">
+               {isLoadingMetrics ? <Loader2 className="w-8 h-8 animate-spin text-slate-600" /> : totalScans}
+             </div>
+          </div>
+          <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center justify-center text-center">
+             <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-2">Verified Domains</h3>
+             <div className="text-4xl font-bold text-white">
+               {isLoadingMetrics ? <Loader2 className="w-8 h-8 animate-spin text-slate-600" /> : domainsVerified}
+             </div>
+          </div>
+          <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center justify-center text-center">
+             <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-2">Avg. Security Score</h3>
+             <div className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#00ffd5] to-[#00b396]">
+               {isLoadingMetrics ? <Loader2 className="w-8 h-8 animate-spin text-slate-600" /> : `${averageScore}/100`}
+             </div>
+          </div>
         </div>
-        <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center justify-center text-center">
-           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-2">Verified Domains</h3>
-           <div className="text-4xl font-bold text-white">
-             {isLoadingMetrics ? <Loader2 className="w-8 h-8 animate-spin text-slate-600" /> : domainsVerified}
-           </div>
-        </div>
-        <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center justify-center text-center">
-           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider mb-2">Avg. Security Score</h3>
-           <div className="text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#00ffd5] to-[#00b396]">
-             {isLoadingMetrics ? <Loader2 className="w-8 h-8 animate-spin text-slate-600" /> : `${averageScore}/100`}
-           </div>
-        </div>
-      </div>
+      )}
 
       {/* Recent Scans Strip */}
-      {recentScans.length > 0 && (
+      {isAuthenticated && recentScans.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-bold text-white">Recent Scans</h3>

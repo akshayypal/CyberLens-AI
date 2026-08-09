@@ -33,7 +33,7 @@ export default function History() {
   const fetchScans = async (pageNum: number) => {
     setLoading(true);
     try {
-      const res = await axios.get(`/api/scans?page=${pageNum}&size=50`); // fetch more to allow better client-side filtering
+      const res = await axios.get(`/api/scans/history?page=${pageNum}&size=50`); // fetch more to allow better client-side filtering
       setScans(res.data.content || []);
       setTotalPages(res.data.totalPages || 0);
     } catch (err) {

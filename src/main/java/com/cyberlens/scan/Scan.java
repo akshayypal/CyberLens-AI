@@ -3,6 +3,7 @@ package com.cyberlens.scan;
 import com.cyberlens.common.ScanStatus;
 import com.cyberlens.score.ScoreBreakdown;
 import com.cyberlens.user.User;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -51,9 +52,11 @@ public class Scan {
     @Column(name = "executive_summary", columnDefinition = "TEXT")
     private String executiveSummary;
 
+    @JsonIgnore
     @OneToOne(mappedBy = "scan", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private ScoreBreakdown scoreBreakdown;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;

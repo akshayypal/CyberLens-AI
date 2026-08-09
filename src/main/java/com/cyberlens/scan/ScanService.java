@@ -9,6 +9,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -67,7 +69,17 @@ public class ScanService {
                 .build();
         Scan savedScan = scanRepository.save(scan);
         
-        scanOrchestrator.executeScan(savedScan);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    scanOrchestrator.executeScan(savedScan);
+                }
+            });
+        } else {
+            scanOrchestrator.executeScan(savedScan);
+        }
+        
         return savedScan;
     }
 
@@ -77,7 +89,7 @@ public class ScanService {
     }
 
     public Page<Scan> getScanHistory(Pageable pageable) {
-        return scanRepository.findAllByOrderBySubmittedAtDesc(pageable);
+        return scanRepository.findByIsPublicTrueOrderBySubmittedAtDesc(pageable);
     }
     
     public Page<Scan> getScanHistoryByUser(UUID userId, Pageable pageable) {

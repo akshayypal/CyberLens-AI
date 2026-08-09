@@ -121,7 +121,7 @@ export default function Results() {
         }
       } catch (err: any) {
         clearInterval(intervalId);
-        setError('Failed to load scan data. ' + err.message);
+        setError('Failed to load scan data. ' + err.message + ' URL: ' + err.config?.url);
         setLoading(false);
       }
     };
@@ -914,3 +914,4 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
     </div>
   );
 }
+

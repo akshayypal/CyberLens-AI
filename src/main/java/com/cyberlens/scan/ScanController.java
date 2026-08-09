@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import com.cyberlens.scan.dto.ScanDto;
+import com.cyberlens.scan.ScanMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -62,16 +64,16 @@ public class ScanController {
         if (scan.isPublic()) {
             return true;
         }
-        return isOwner(scan, currentUser);
+        boolean owner = isOwner(scan, currentUser); System.out.println("CAN_ACCESS_SCAN: scan_id=" + scan.getId() + ", isPublic=" + scan.isPublic() + ", owner=" + owner + ", currentUser=" + (currentUser != null ? currentUser.getId() : "null") + ", scanUser=" + (scan.getUser() != null ? scan.getUser().getId() : "null")); return owner;
     }
 
     @PostMapping
-    public ResponseEntity<Scan> createScan(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<ScanDto> createScan(@RequestBody Map<String, Object> request) {
         String url = (String) request.get("url");
         if (url == null || url.trim().isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        
+
         boolean active = false;
         if (request.containsKey("active")) {
             Object activeObj = request.get("active");
@@ -81,27 +83,33 @@ public class ScanController {
                 active = Boolean.parseBoolean((String) activeObj);
             }
         }
-        
+
         try {
             Scan scan = scanService.createScan(url, active, getCurrentUser());
-            return ResponseEntity.status(HttpStatus.CREATED).body(scan);
+            ScanDto dto = ScanMapper.toDto(scan);
+            return ResponseEntity.status(HttpStatus.CREATED).body(dto);
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
         }
     }
 
+
     @GetMapping("/{id}")
-    public ResponseEntity<Scan> getScan(@PathVariable UUID id) {
+    public ResponseEntity<ScanDto> getScan(@PathVariable UUID id) {
         try {
             Scan scan = scanService.getScan(id);
             if (!canAccessScan(scan, getCurrentUser())) {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
             }
-            return ResponseEntity.ok(scan);
+            ScanDto dto = ScanMapper.toDto(scan);
+            return ResponseEntity.ok(dto);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
     }
+
 
     @PatchMapping("/{id}/visibility")
     public ResponseEntity<Void> updateVisibility(@PathVariable UUID id, @RequestBody Map<String, Boolean> request) {
@@ -273,14 +281,16 @@ public class ScanController {
     }
 
     @GetMapping("/history")
-    public ResponseEntity<Page<Scan>> getScanHistory(
+    public ResponseEntity<Page<ScanDto>> getScanHistory(
             @PageableDefault(size = 10) Pageable pageable
     ) {
         User user = getCurrentUser();
         if (user != null) {
-            return ResponseEntity.ok(scanService.getScanHistoryByUser(user.getId(), pageable));
+            return ResponseEntity.ok(scanService.getScanHistoryByUser(user.getId(), pageable).map(ScanMapper::toDto));
         } else {
-            return ResponseEntity.ok(scanService.getScanHistory(pageable));
+            return ResponseEntity.ok(Page.empty(pageable));
         }
     }
+
 }
+

@@ -1,5 +1,20 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
+
+// Set up the request interceptor globally so it is active immediately before any components mount
+axios.interceptors.request.use(
+  (config) => {
+    const storedToken = localStorage.getItem('token');
+    if (storedToken) {
+      config.headers['Authorization'] = `Bearer ${storedToken}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 import { useNavigate } from 'react-router-dom';
 
 interface AuthContextType {
@@ -16,20 +31,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Axios interceptor to append JWT token
-    const interceptor = axios.interceptors.request.use(
-      (config) => {
-        const storedToken = localStorage.getItem('token');
-        if (storedToken) {
-          config.headers['Authorization'] = `Bearer ${storedToken}`;
-        }
-        return config;
-      },
-      (error) => {
-        return Promise.reject(error);
-      }
-    );
-
     // Interceptor to handle 401 Unauthorized globally
     const responseInterceptor = axios.interceptors.response.use(
       (response) => response,
@@ -45,7 +46,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     return () => {
-      axios.interceptors.request.eject(interceptor);
       axios.interceptors.response.eject(responseInterceptor);
     };
   }, [navigate]);
@@ -76,3 +76,4 @@ export const useAuth = () => {
   }
   return context;
 };
+
