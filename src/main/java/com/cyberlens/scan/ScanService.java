@@ -25,6 +25,7 @@ public class ScanService {
     private final ScanOrchestrator scanOrchestrator;
     private final com.cyberlens.verification.DomainVerificationRepository domainVerificationRepository;
 
+    @SuppressWarnings("null")
     @Transactional
     public Scan createScan(String url, boolean active, User user) {
         // Basic URL validation
@@ -83,6 +84,7 @@ public class ScanService {
         return savedScan;
     }
 
+    @SuppressWarnings("null")
     public Scan getScan(UUID id) {
         return scanRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Scan not found for id: " + id));

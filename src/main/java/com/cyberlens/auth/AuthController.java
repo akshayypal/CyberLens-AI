@@ -12,7 +12,6 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
@@ -38,6 +37,7 @@ public class AuthController {
         this.passwordEncoder = passwordEncoder;
     }
 
+    @SuppressWarnings("null")
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@RequestBody AuthRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -55,10 +55,11 @@ public class AuthController {
         return ResponseEntity.ok(new AuthResponse(token));
     }
 
+    @SuppressWarnings("null")
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody AuthRequest request) {
         try {
-            User user = userRepository.findByEmail(request.getEmail())
+            userRepository.findByEmail(request.getEmail())
                     .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
             // Authenticate using the email, which loadUserByUsername expects
             authenticationManager.authenticate(

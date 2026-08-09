@@ -1,7 +1,6 @@
 package com.cyberlens.scan;
 
 import com.cyberlens.scan.dto.ScanDto;
-import com.cyberlens.scan.Scan;
 
 /**
  * Utility class to map Scan entities to ScanDto objects.

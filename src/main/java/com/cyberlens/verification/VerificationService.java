@@ -23,6 +23,7 @@ public class VerificationService {
         this.restClient = builder.build();
     }
 
+    @SuppressWarnings("null")
     @Transactional
     public String initiateVerification(String domain, User user) {
         String token = UUID.randomUUID().toString();

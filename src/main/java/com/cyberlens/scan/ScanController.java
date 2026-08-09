@@ -12,13 +12,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import com.cyberlens.scan.dto.ScanDto;
-import com.cyberlens.scan.ScanMapper;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.Optional;
-
 @RestController
 @RequestMapping("/api/scans")
 public class ScanController {
@@ -41,6 +37,7 @@ public class ScanController {
             return null;
         }
         try {
+            @SuppressWarnings("null")
             String principalStr;
             if (auth.getPrincipal() instanceof org.springframework.security.core.userdetails.UserDetails) {
                 principalStr = ((org.springframework.security.core.userdetails.UserDetails) auth.getPrincipal()).getUsername();
@@ -280,6 +277,7 @@ public class ScanController {
         }
     }
 
+    @SuppressWarnings("null")
     @GetMapping("/history")
     public ResponseEntity<Page<ScanDto>> getScanHistory(
             @PageableDefault(size = 10) Pageable pageable

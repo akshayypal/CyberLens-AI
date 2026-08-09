@@ -1,19 +1,14 @@
 package com.cyberlens.scan;
 
-import com.cyberlens.scan.dto.ScanDto;
-import com.cyberlens.user.User;
 import com.cyberlens.user.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.ZonedDateTime;
-import java.util.UUID;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -32,6 +27,7 @@ class ScanControllerTest {
     
     private Scan testScan;
 
+    @SuppressWarnings("null")
     @BeforeEach
     void setUp() {
         scanRepository.deleteAll();

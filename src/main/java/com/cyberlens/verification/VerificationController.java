@@ -20,6 +20,7 @@ public class VerificationController {
     private final VerificationService verificationService;
     private final UserRepository userRepository;
 
+    @SuppressWarnings("null")
     private User getCurrentUser() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth.getPrincipal().equals("anonymousUser")) {

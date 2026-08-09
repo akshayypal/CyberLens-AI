@@ -1,10 +1,9 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { Shield, ShieldAlert, Loader2, Globe, Activity, ShieldCheck, XCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTopbar } from '../context/TopbarContext';
-import clsx from 'clsx';
 
 export default function Home() {
   const navigate = useNavigate();

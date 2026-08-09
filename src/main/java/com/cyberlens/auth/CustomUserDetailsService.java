@@ -18,6 +18,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         this.userRepository = userRepository;
     }
 
+    @SuppressWarnings("null")
     @Override
     public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
         User user;
