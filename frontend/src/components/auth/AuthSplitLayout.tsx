@@ -30,7 +30,7 @@ export default function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
       </div>
 
       {/* Right Panel - Showcase Area */}
-      <div className="hidden lg:flex lg:w-1/2 bg-[#060b14] flex-col justify-center items-center relative overflow-hidden text-white border-l border-white/5">
+      <div className="hidden lg:flex lg:w-1/2 bg-[#02080a] flex-col justify-center items-center relative overflow-hidden text-white border-l border-white/5">
         
         {/* Floating Animated Stickers */}
         <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
@@ -42,7 +42,7 @@ export default function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
             }}
             transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
           >
-            <div className="w-full h-full bg-[#060b14] rounded-2xl flex items-center justify-center">
+            <div className="w-full h-full bg-[#02080a] rounded-2xl flex items-center justify-center">
               <Shield className="w-7 h-7 text-[#00ffd5]" />
             </div>
           </motion.div>
@@ -55,7 +55,7 @@ export default function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
             }}
             transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 1 }}
           >
-            <div className="w-full h-full bg-[#060b14] rounded-full flex items-center justify-center">
+            <div className="w-full h-full bg-[#02080a] rounded-full flex items-center justify-center">
               <Code className="w-6 h-6 text-[#8a76ff]" />
             </div>
           </motion.div>
@@ -68,7 +68,7 @@ export default function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
             }}
             transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 2 }}
           >
-            <div className="w-full h-full bg-[#060b14] rounded-xl flex items-center justify-center">
+            <div className="w-full h-full bg-[#02080a] rounded-xl flex items-center justify-center">
                <Zap className="w-5 h-5 text-[#ff3366]" />
             </div>
           </motion.div>
@@ -81,14 +81,14 @@ export default function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
             }}
             transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
           >
-            <div className="w-full h-full bg-[#060b14] rounded-lg flex items-center justify-center">
+            <div className="w-full h-full bg-[#02080a] rounded-lg flex items-center justify-center">
                <ShieldCheck className="w-4 h-4 text-[#ffd500]" />
             </div>
           </motion.div>
         </div>
 
         {/* Animated Showcase Content */}
-        <div className="z-10 flex flex-col items-center w-full max-w-[600px] px-8 bg-[#060b14]/50 backdrop-blur-[2px] rounded-3xl p-8">
+        <div className="z-10 flex flex-col items-center w-full max-w-[600px] px-8 bg-[#02080a]/50 backdrop-blur-[2px] rounded-3xl p-8">
           
           <motion.div
             className="text-center mb-6"

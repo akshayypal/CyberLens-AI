@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, Legend, LineChart, Line, CartesianGrid } from 'recharts';
-import { ShieldAlert, ShieldCheck, Info, Loader2, ChevronDown, ChevronUp, AlertTriangle, Download, Search, Filter, CheckCircle2, Globe, Lock } from 'lucide-react';
+import { ShieldAlert, ShieldCheck, Info, Loader2, ChevronDown, ChevronUp, AlertTriangle, Download, Search, Filter, CheckCircle2, Globe, Lock, RefreshCw, BarChart2, Activity } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
+import { useTopbar } from '../context/TopbarContext';
 
 interface Scan {
   id: string;
@@ -16,6 +17,7 @@ interface Scan {
   overallScore: number | null;
   executiveSummary: string | null;
   public: boolean;
+  active?: boolean;
 }
 
 interface ScoreResponse {
@@ -53,6 +55,7 @@ interface GroupedFinding {
 
 export default function Results() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [scan, setScan] = useState<Scan | null>(null);
   const [score, setScore] = useState<ScoreResponse | null>(null);
   const [groupedFindings, setGroupedFindings] = useState<GroupedFinding[]>([]);
@@ -61,7 +64,13 @@ export default function Results() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [togglingVisibility, setTogglingVisibility] = useState(false);
+  const [isRescanning, setIsRescanning] = useState(false);
+  
   const { isAuthenticated } = useAuth();
+  const { setTopbarAction } = useTopbar();
+
+  // Scrollspy state
+  const [activeSection, setActiveSection] = useState('overview');
 
   const tiers = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 
@@ -122,6 +131,62 @@ export default function Results() {
 
     return () => clearInterval(intervalId);
   }, [id]);
+
+  useEffect(() => {
+    setTopbarAction(null);
+    return () => setTopbarAction(null);
+  }, [setTopbarAction]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const sections = ['overview', 'findings', 'trend'];
+      let current = 'overview';
+      
+      // Account for sticky header offset
+      const offset = 200; 
+
+      for (const section of sections) {
+        const element = document.getElementById(section);
+        if (element) {
+          const rect = element.getBoundingClientRect();
+          if (rect.top <= offset) {
+            current = section;
+          }
+        }
+      }
+      setActiveSection(current);
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const scrollToSection = (sectionId: string) => {
+    const element = document.getElementById(sectionId);
+    if (element) {
+      const topbarHeight = 120; // appshell topbar + subnav
+      const elementPosition = element.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({
+        top: elementPosition - topbarHeight,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  const handleRescan = async () => {
+    if (!scan) return;
+    setIsRescanning(true);
+    try {
+      // Create a new scan with same parameters
+      // Attempt to infer if active was used (fallback to false if undefined)
+      const res = await axios.post('/api/scans', { url: scan.url, active: scan.active || false });
+      navigate(`/app/scans/${res.data.id}`);
+    } catch (err) {
+      alert("Failed to initiate rescan");
+    } finally {
+      setIsRescanning(false);
+    }
+  };
 
   const toggleVisibility = async () => {
     if (!scan) return;
@@ -203,7 +268,6 @@ export default function Results() {
           return item;
         });
 
-        // Ensure newStatus exists in counts
         if (!newCounts.find(item => item.name === newStatus)) {
            newCounts.push({ name: newStatus, value: findingCount });
         }
@@ -214,7 +278,6 @@ export default function Results() {
       await axios.patch(`/api/scans/${id}/findings/status`, { signature, status: newStatus });
     } catch (err) {
       console.error('Failed to update status', err);
-      // Revert on failure
       setGroupedFindings(previousGrouped);
       if (previousSummary) setSummary(previousSummary);
       alert('Failed to update finding status. Please try again.');
@@ -232,10 +295,10 @@ export default function Results() {
 
   if (error) {
     return (
-      <div className="bg-red-50 text-red-700 p-6 rounded-2xl flex items-center gap-3">
-        <ShieldAlert className="w-8 h-8" />
+      <div className="bg-red-500/10 text-red-200 p-6 rounded-2xl flex items-center gap-4 border border-red-500/20">
+        <ShieldAlert className="w-8 h-8 text-red-400" />
         <div>
-          <h2 className="text-xl font-bold">Error Loading Scan</h2>
+          <h2 className="text-xl font-bold text-white mb-1">Error Loading Scan</h2>
           <p>{error}</p>
         </div>
       </div>
@@ -244,17 +307,17 @@ export default function Results() {
 
   if (loading || !scan || (scan.status !== 'COMPLETED' && scan.status !== 'FAILED')) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-12 flex flex-col items-center justify-center text-center">
+      <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-16 flex flex-col items-center justify-center text-center mt-8">
         <div className="relative">
-          <div className="w-24 h-24 border-4 border-slate-100 rounded-full"></div>
-          <div className="w-24 h-24 border-4 border-blue-600 rounded-full border-t-transparent animate-spin absolute top-0 left-0"></div>
-          <ShieldAlert className="w-10 h-10 text-blue-600 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+          <div className="w-24 h-24 border-4 border-white/5 rounded-full"></div>
+          <div className="w-24 h-24 border-4 border-[#00b396] rounded-full border-t-transparent animate-spin absolute top-0 left-0"></div>
+          <ShieldAlert className="w-10 h-10 text-[#00b396] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
         </div>
-        <h2 className="text-2xl font-bold text-slate-900 mt-6">
+        <h2 className="text-2xl font-bold text-white mt-8 mb-2">
           {scan?.status === 'RUNNING' ? 'Scan in Progress' : 'Scan Queued'}
         </h2>
-        <p className="text-slate-500 mt-2 max-w-md">
-          CyberLens AI is currently auditing <span className="font-semibold">{scan?.url || 'the website'}</span>. 
+        <p className="text-slate-400 max-w-md">
+          CyberLens AI is currently auditing <span className="font-semibold text-white">{scan?.url || 'the website'}</span>. 
           This may take a minute or two.
         </p>
       </div>
@@ -263,10 +326,10 @@ export default function Results() {
 
   if (scan.status === 'FAILED') {
     return (
-      <div className="bg-red-50 text-red-700 p-6 rounded-2xl flex items-center gap-3">
-        <ShieldAlert className="w-8 h-8" />
+      <div className="bg-red-500/10 text-red-200 p-6 rounded-2xl flex items-center gap-4 border border-red-500/20">
+        <ShieldAlert className="w-8 h-8 text-red-400" />
         <div>
-          <h2 className="text-xl font-bold">Scan Failed</h2>
+          <h2 className="text-xl font-bold text-white mb-1">Scan Failed</h2>
           <p>The security scan encountered a fatal error and could not complete.</p>
         </div>
       </div>
@@ -282,20 +345,31 @@ export default function Results() {
 
   const getSeverityColor = (severity: string) => {
     switch (severity) {
-      case 'CRITICAL': return 'bg-red-600 text-white border-red-700';
-      case 'HIGH': return 'bg-orange-500 text-white border-orange-600';
-      case 'MEDIUM': return 'bg-amber-400 text-amber-900 border-amber-500';
-      case 'LOW': return 'bg-blue-400 text-white border-blue-500';
-      case 'INFO': return 'bg-slate-300 text-slate-800 border-slate-400';
-      default: return 'bg-slate-200 text-slate-800';
+      case 'CRITICAL': return 'bg-red-500 text-white border-red-600 shadow-[0_0_15px_rgba(239,68,68,0.3)]';
+      case 'HIGH': return 'bg-orange-500 text-white border-orange-600 shadow-[0_0_15px_rgba(249,115,22,0.3)]';
+      case 'MEDIUM': return 'bg-amber-400 text-amber-950 border-amber-500 shadow-[0_0_15px_rgba(251,191,36,0.3)]';
+      case 'LOW': return 'bg-blue-400 text-white border-blue-500 shadow-[0_0_15px_rgba(96,165,250,0.3)]';
+      case 'INFO': return 'bg-slate-300 text-slate-900 border-slate-400';
+      default: return 'bg-white/10 text-white';
+    }
+  };
+
+  const getSeverityHex = (severity: string) => {
+    switch (severity) {
+      case 'CRITICAL': return '#ef4444';
+      case 'HIGH': return '#f97316';
+      case 'MEDIUM': return '#fbbf24';
+      case 'LOW': return '#60a5fa';
+      case 'INFO': return '#cbd5e1';
+      default: return '#334155';
     }
   };
 
   const getScoreColor = (total: number) => {
-    if (total >= 90) return 'text-emerald-500';
-    if (total >= 75) return 'text-blue-500';
-    if (total >= 50) return 'text-amber-500';
-    return 'text-red-500';
+    if (total >= 90) return 'text-emerald-400';
+    if (total >= 75) return 'text-[#00b396]';
+    if (total >= 50) return 'text-amber-400';
+    return 'text-red-400';
   };
 
   const toggleSeverity = (sev: string) => {
@@ -305,7 +379,6 @@ export default function Results() {
     setSelectedSeverities(next);
   };
 
-  // Filter findings
   const filteredFindings = groupedFindings.filter(f => {
     if (!selectedSeverities.has(f.severity)) return false;
     if (categoryFilter && f.category !== categoryFilter) return false;
@@ -321,7 +394,6 @@ export default function Results() {
     return true;
   });
 
-  // Group by severity for display
   const findingsBySeverity = {
     CRITICAL: filteredFindings.filter(f => f.severity === 'CRITICAL'),
     HIGH: filteredFindings.filter(f => f.severity === 'HIGH'),
@@ -330,332 +402,389 @@ export default function Results() {
     INFO: filteredFindings.filter(f => f.severity === 'INFO'),
   };
 
-  // Find the highest severity tier present
   const highestTierPresent = tiers.find(t => findingsBySeverity[t].length > 0);
-  
   const lowerTiersFindingsCount = tiers
     .filter(t => t !== highestTierPresent)
     .reduce((sum, t) => sum + findingsBySeverity[t].length, 0);
 
-  const getSeverityHex = (severity: string) => {
-    switch (severity) {
-      case 'CRITICAL': return '#dc2626';
-      case 'HIGH': return '#f97316';
-      case 'MEDIUM': return '#fbbf24';
-      case 'LOW': return '#60a5fa';
-      case 'INFO': return '#cbd5e1';
-      default: return '#e2e8f0';
-    }
-  };
-
   const CustomDot = (props: any) => {
     const { cx, cy, payload } = props;
     if (payload.isCurrent) {
-      return (
-        <circle cx={cx} cy={cy} r={6} stroke="#3b82f6" strokeWidth={2} fill="#fff" />
-      );
+      return <circle cx={cx} cy={cy} r={6} stroke="#00b396" strokeWidth={2} fill="#051114" />;
     }
-    return <circle cx={cx} cy={cy} r={4} stroke="#94a3b8" strokeWidth={1} fill="#f8fafc" />;
+    return <circle cx={cx} cy={cy} r={4} stroke="#475569" strokeWidth={1} fill="#051114" />;
   };
 
   return (
-    <div className="space-y-8 pb-20">
-      {/* Summary Charts Section */}
-      {summary && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
-            <h3 className="text-lg font-bold text-slate-800 mb-4">Score Trend</h3>
-            <div className="w-full h-64 flex items-center justify-center">
-              {history.length < 2 ? (
-                <p className="text-sm text-slate-500 text-center max-w-[200px]">
-                  no trend data yet - run another scan to see how your score changes over time
-                </p>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={formattedHistory} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                    <XAxis dataKey="name" tick={{fill: '#64748b', fontSize: 12}} axisLine={false} tickLine={false} />
-                    <YAxis domain={[0, 100]} tick={{fill: '#64748b', fontSize: 12}} axisLine={false} tickLine={false} />
-                    <Tooltip 
-                      contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
-                      labelStyle={{color: '#64748b', marginBottom: '4px'}}
-                      formatter={(val: number) => [`${val}/100`, 'Score']}
-                    />
-                    <Line type="monotone" dataKey="score" stroke="#3b82f6" strokeWidth={2} dot={<CustomDot />} activeDot={{ r: 8 }} />
-                  </LineChart>
-                </ResponsiveContainer>
+    <div className="pb-24">
+      {/* Header Row */}
+      <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 mb-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-center gap-6">
+          <div className="flex-shrink-0 relative">
+             {/* Score Ring */}
+             <svg className="w-20 h-20 transform -rotate-90">
+               <circle cx="40" cy="40" r="36" stroke="currentColor" strokeWidth="6" fill="transparent" className="text-white/10" />
+               <circle 
+                 cx="40" 
+                 cy="40" 
+                 r="36" 
+                 stroke="currentColor" 
+                 strokeWidth="6" 
+                 fill="transparent" 
+                 strokeDasharray={226} 
+                 strokeDashoffset={226 - (226 * (score?.totalScore || 0)) / 100}
+                 className={getScoreColor(score?.totalScore || 0)} 
+                 strokeLinecap="round"
+               />
+             </svg>
+             <div className="absolute inset-0 flex items-center justify-center flex-col">
+                <span className={clsx("text-2xl font-black", getScoreColor(score?.totalScore || 0))}>
+                  {score?.letterGrade || '?'}
+                </span>
+             </div>
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white truncate max-w-md">{scan.url}</h1>
+            <div className="flex items-center gap-4 mt-2">
+              <span className="text-slate-400 text-sm">{new Date(scan.submittedAt).toLocaleString()}</span>
+              {delta !== null && (
+                <span className={clsx(
+                  "text-xs font-bold px-2 py-0.5 rounded-full border",
+                  delta > 0 ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" : 
+                  delta < 0 ? "bg-red-500/10 text-red-400 border-red-500/20" : 
+                  "bg-white/5 text-slate-400 border-white/10"
+                )}>
+                  {delta > 0 ? `+${delta}` : delta}
+                </span>
               )}
             </div>
           </div>
-
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col items-center">
-            <h3 className="text-lg font-bold text-slate-800 mb-4 self-start">Severity Distribution</h3>
-            <div className="w-full h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={summary.severityCounts}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
-                  >
-                    {summary.severityCounts.map((entry: any, index: number) => (
-                      <Cell key={`cell-${index}`} fill={getSeverityHex(entry.name)} />
-                    ))}
-                  </Pie>
-                  <Tooltip 
-                    contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
-                    itemStyle={{color: '#0f172a', fontWeight: 600}}
-                  />
-                  <Legend verticalAlign="bottom" height={36} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col">
-            <h3 className="text-lg font-bold text-slate-800 mb-4">OWASP Top 10 Categories</h3>
-            <div className="w-full h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={summary.owaspCategoryCounts} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
-                  <XAxis type="number" hide />
-                  <YAxis dataKey="name" type="category" width={180} tick={{fill: '#475569', fontSize: 12}} axisLine={false} tickLine={false} />
-                  <Tooltip 
-                    cursor={{fill: '#f1f5f9'}}
-                    contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
-                  />
-                  <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} barSize={24} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
         </div>
-      )}
 
-      {/* Overview Section */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200">
-          
-          <div className="p-8 flex flex-col items-center justify-center text-center bg-slate-50/50">
-            <h2 className="text-lg font-semibold text-slate-500 mb-2 uppercase tracking-wide">Overall Score</h2>
-            <div className="flex items-baseline gap-2">
-              <span className={clsx("text-8xl font-black tracking-tighter", score ? getScoreColor(score.totalScore) : 'text-slate-400')}>
-                {score?.letterGrade || '?'}
-              </span>
-              <div className="flex flex-col items-start gap-1">
-                <span className="text-4xl font-bold text-slate-400">
-                  {score?.totalScore || 0}<span className="text-2xl">/100</span>
-                </span>
-                {delta !== null && (
-                  <div className={clsx(
-                    "text-sm font-bold flex items-center justify-center px-2 py-1 rounded-full border",
-                    delta > 0 ? "bg-green-50 text-green-700 border-green-200" : 
-                    delta < 0 ? "bg-red-50 text-red-700 border-red-200" : 
-                    "bg-slate-100 text-slate-600 border-slate-200"
-                  )}>
-                    {delta > 0 ? `+${delta}` : delta} since last scan
-                  </div>
-                )}
-              </div>
-            </div>
-            <p className="mt-4 font-medium text-slate-600 break-all">{scan.url}</p>
-            {isAuthenticated && (
-              <button
-                onClick={toggleVisibility}
-                disabled={togglingVisibility}
-                className="mt-4 flex items-center justify-center gap-2 px-4 py-2 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
-              >
-                {togglingVisibility ? <Loader2 size={16} className="animate-spin" /> : (scan.public ? <Globe size={16} className="text-green-600" /> : <Lock size={16} className="text-amber-600" />)}
-                {scan.public ? 'Public Scan (Click to make Private)' : 'Private Scan (Click to make Public)'}
-              </button>
-            )}
-          </div>
-
-          <div className="p-8 col-span-2 flex flex-col">
-            {scan.executiveSummary && (
-              <div className="mb-6 p-4 bg-blue-50 border border-blue-100 rounded-xl">
-                <h3 className="text-sm font-bold text-blue-900 uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <ShieldCheck className="w-4 h-4" /> AI Executive Summary
-                </h3>
-                <p className="text-blue-800 text-sm">{scan.executiveSummary}</p>
-              </div>
-            )}
-            
-            <h3 className="text-lg font-bold text-slate-800 mb-2">Score Breakdown</h3>
-            <p className="text-sm text-slate-500 mb-4">Click on a category below to filter findings.</p>
-            <div className="flex-1 min-h-[200px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
-                  <XAxis type="number" domain={[0, 40]} hide />
-                  <YAxis dataKey="name" type="category" width={140} tick={{fill: '#475569', fontSize: 13, fontWeight: 500}} axisLine={false} tickLine={false} />
-                  <Tooltip 
-                    cursor={{fill: '#f1f5f9'}}
-                    contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
-                  />
-                  <Bar 
-                    dataKey="score" 
-                    radius={[0, 4, 4, 0]} 
-                    barSize={32}
-                    onClick={(data) => {
-                      if (data && data.payload) {
-                        setCategoryFilter(categoryFilter === data.payload.id ? null : data.payload.id);
-                        document.getElementById('findings-section')?.scrollIntoView({ behavior: 'smooth' });
-                      }
-                    }}
-                    className="cursor-pointer"
-                  >
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={
-                        (entry.score / entry.max) >= 0.8 ? '#10b981' : 
-                        (entry.score / entry.max) >= 0.5 ? '#f59e0b' : '#ef4444'
-                      } 
-                      opacity={categoryFilter && categoryFilter !== entry.id ? 0.3 : 1}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+        <div className="flex items-center gap-3">
+          {isAuthenticated && (
+            <button
+              onClick={toggleVisibility}
+              disabled={togglingVisibility}
+              className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-white transition-colors disabled:opacity-50"
+            >
+              {togglingVisibility ? <Loader2 size={16} className="animate-spin" /> : (scan.public ? <Globe size={16} className="text-emerald-400" /> : <Lock size={16} className="text-amber-400" />)}
+              {scan.public ? 'Public' : 'Private'}
+            </button>
+          )}
+          <button
+            onClick={handleRescan}
+            disabled={isRescanning}
+            className="flex items-center gap-2 px-6 py-2 bg-gradient-to-r from-[#00ffd5] to-[#00b396] text-white font-semibold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all shadow-[0_0_15px_rgba(34,211,238,0.2)]"
+          >
+            {isRescanning ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+            Rescan
+          </button>
         </div>
       </div>
 
-      {/* Findings Section */}
-      <div id="findings-section" className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex flex-col gap-2">
-            <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-              <ShieldAlert className="text-blue-600" />
-              Security Findings ({groupedFindings.length} groups)
-            </h2>
-            {summary?.statusCounts && (
-              <div className="flex items-center gap-2 text-sm font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full w-fit">
-                <CheckCircle2 className="w-4 h-4 text-green-600" />
-                <span>
-                  {summary.statusCounts.find((s: any) => s.name === 'RESOLVED')?.value || 0} of {summary.statusCounts.reduce((sum: any, item: any) => sum + item.value, 0)} findings resolved
-                </span>
+      {/* Sticky Sub-nav */}
+      <div className="sticky top-[64px] z-20 bg-[#051114]/90 backdrop-blur-md py-4 border-b border-white/5 mb-8 -mx-4 px-4 sm:-mx-8 sm:px-8">
+        <div className="flex gap-2">
+          <button 
+            onClick={() => scrollToSection('overview')}
+            className={clsx("px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === 'overview' ? "bg-white/10 text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
+          >
+            Overview
+          </button>
+          <button 
+            onClick={() => scrollToSection('findings')}
+            className={clsx("px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === 'findings' ? "bg-white/10 text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
+          >
+            Findings
+          </button>
+          <button 
+            onClick={() => scrollToSection('trend')}
+            className={clsx("px-4 py-1.5 rounded-full text-sm font-medium transition-colors", activeSection === 'trend' ? "bg-white/10 text-white" : "text-slate-400 hover:text-white hover:bg-white/5")}
+          >
+            Trend
+          </button>
+        </div>
+      </div>
+
+      <div className="space-y-12">
+        {/* OVERVIEW SECTION */}
+        <section id="overview" className="scroll-mt-32 space-y-6">
+          <div className="flex items-center gap-2 mb-4">
+             <BarChart2 className="text-[#00b396]" />
+             <h2 className="text-xl font-bold text-white">Overview</h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="md:col-span-2 bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col">
+              {scan.executiveSummary && (
+                <div className="mb-6 p-4 bg-blue-500/10 border border-blue-500/20 rounded-xl">
+                  <h3 className="text-sm font-bold text-blue-400 uppercase tracking-wider mb-2 flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4" /> AI Executive Summary
+                  </h3>
+                  <p className="text-blue-100/80 text-sm leading-relaxed">{scan.executiveSummary}</p>
+                </div>
+              )}
+              
+              <h3 className="text-lg font-bold text-white mb-2">Score Breakdown</h3>
+              <p className="text-sm text-slate-400 mb-6">Click on a category below to filter findings.</p>
+              <div className="flex-1 min-h-[200px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
+                    <XAxis type="number" domain={[0, 40]} hide />
+                    <YAxis dataKey="name" type="category" width={140} tick={{fill: '#94a3b8', fontSize: 13, fontWeight: 500}} axisLine={false} tickLine={false} />
+                    <Tooltip 
+                      cursor={{fill: 'rgba(255,255,255,0.05)'}}
+                      contentStyle={{backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px', color: '#fff'}}
+                    />
+                    <Bar 
+                      dataKey="score" 
+                      radius={[0, 4, 4, 0]} 
+                      barSize={32}
+                      onClick={(data) => {
+                        if (data && data.payload) {
+                          setCategoryFilter(categoryFilter === data.payload.id ? null : data.payload.id);
+                          scrollToSection('findings');
+                        }
+                      }}
+                      className="cursor-pointer"
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={
+                          (entry.score / entry.max) >= 0.8 ? '#10b981' : 
+                          (entry.score / entry.max) >= 0.5 ? '#f59e0b' : '#ef4444'
+                        } 
+                        opacity={categoryFilter && categoryFilter !== entry.id ? 0.3 : 1}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {summary && (
+              <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col items-center">
+                <h3 className="text-lg font-bold text-white mb-4 self-start">Severity Distribution</h3>
+                <div className="w-full h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={summary.severityCounts}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        stroke="none"
+                      >
+                        {summary.severityCounts.map((entry: any, index: number) => (
+                          <Cell key={`cell-${index}`} fill={getSeverityHex(entry.name)} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        contentStyle={{backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px', color: '#fff'}}
+                        itemStyle={{fontWeight: 600}}
+                      />
+                      <Legend verticalAlign="bottom" height={36} wrapperStyle={{color: '#94a3b8'}}/>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             )}
           </div>
-          
-          <button 
-            onClick={downloadCSV}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 transition-colors"
-          >
-            <Download className="w-4 h-4" />
-            Download full report
-          </button>
-        </div>
+        </section>
 
-        {/* Filters */}
-        <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-4 items-center shadow-sm">
-          <div className="relative flex-1 w-full">
-            <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input 
-              type="text" 
-              placeholder="Search findings or URLs..." 
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
-            />
-          </div>
-          
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-medium text-slate-500 flex items-center gap-1">
-              <Filter className="w-4 h-4" /> Severities:
-            </span>
-            {tiers.map(sev => (
-              <button 
-                key={sev}
-                onClick={() => toggleSeverity(sev)}
-                className={clsx(
-                  "px-3 py-1 rounded-md text-xs font-bold transition-all border",
-                  selectedSeverities.has(sev) 
-                    ? getSeverityColor(sev) 
-                    : "bg-white text-slate-400 border-slate-200 hover:bg-slate-50"
-                )}
-              >
-                {sev}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap border-l border-slate-200 pl-4 ml-2">
-             <span className="text-sm font-medium text-slate-500">Status:</span>
-             <select 
-               value={statusFilter}
-               onChange={(e) => setStatusFilter(e.target.value as any)}
-               className="text-sm border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500"
-             >
-               <option value="ALL">All Statuses</option>
-               <option value="OPEN">Open</option>
-               <option value="RESOLVED">Resolved</option>
-               <option value="IGNORED">Ignored</option>
-             </select>
-          </div>
-          
-          {categoryFilter && (
-            <div className="flex items-center gap-2">
-               <span className="text-sm font-medium text-slate-500">Category:</span>
-               <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-md text-xs font-bold flex items-center gap-1 border border-blue-200">
-                 {categoryFilter}
-                 <button onClick={() => setCategoryFilter(null)} className="hover:text-blue-900 ml-1">×</button>
-               </span>
+        {/* FINDINGS SECTION */}
+        <section id="findings" className="scroll-mt-32 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-t border-white/5 pt-8">
+            <div className="flex flex-col gap-2">
+              <h2 className="text-2xl font-bold text-white flex items-center gap-2">
+                <ShieldAlert className="text-[#00b396]" />
+                Security Findings ({groupedFindings.length} groups)
+              </h2>
+              {summary?.statusCounts && (
+                <div className="flex items-center gap-2 text-sm font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full w-fit">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {summary.statusCounts.find((s: any) => s.name === 'RESOLVED')?.value || 0} of {summary.statusCounts.reduce((sum: any, item: any) => sum + item.value, 0)} findings resolved
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-
-        {/* List of findings */}
-        {tiers.map((sev) => {
-          const list = findingsBySeverity[sev];
-          if (list.length === 0) return null;
-          
-          const isHighest = sev === highestTierPresent;
-          const isVisible = isHighest || showLowerTiers || searchQuery || categoryFilter;
-
-          if (!isVisible) return null;
-
-          return (
-            <div key={sev} className="space-y-4 pt-2">
-              <h3 className={clsx(
-                "text-sm font-bold uppercase tracking-wider py-1 px-3 inline-block rounded-md",
-                getSeverityColor(sev)
-              )}>
-                {sev} ({list.length} groups)
-              </h3>
-              
-              <div className="grid grid-cols-1 gap-4">
-                {list.map(finding => (
-                  <GroupedFindingCard key={finding.signature} finding={finding} handleStatusChange={handleStatusChange} />
-                ))}
-              </div>
-            </div>
-          );
-        })}
-        
-        {!showLowerTiers && lowerTiersFindingsCount > 0 && !searchQuery && !categoryFilter && (
-          <div className="flex justify-center pt-4">
+            
             <button 
-              onClick={() => setShowLowerTiers(true)}
-              className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors border border-slate-200 flex items-center gap-2"
+              onClick={downloadCSV}
+              className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 text-white text-sm font-medium rounded-lg hover:bg-white/10 transition-colors"
             >
-              <ChevronDown className="w-5 h-5" />
-              Show {lowerTiersFindingsCount} lower-severity finding groups
+              <Download className="w-4 h-4" />
+              Download full report
             </button>
           </div>
-        )}
-        
-        {filteredFindings.length === 0 && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-8 rounded-2xl text-center mt-8">
-            <ShieldCheck className="w-12 h-12 mx-auto text-emerald-500 mb-3" />
-            <h3 className="text-xl font-bold">Incredible! No findings match.</h3>
-            <p className="text-emerald-700 mt-2">Adjust your filters or celebrate a secure application.</p>
+
+          <div className="bg-[rgba(255,255,255,0.02)] p-4 rounded-xl border border-white/5 flex flex-col md:flex-row gap-4 items-center">
+            <div className="relative flex-1 w-full">
+              <Search className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input 
+                type="text" 
+                placeholder="Search findings..." 
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 bg-[#02080a] border border-white/10 rounded-lg focus:outline-none focus:border-[#00b396] text-sm text-white placeholder:text-slate-500"
+              />
+            </div>
+            
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-sm font-medium text-slate-400 flex items-center gap-1">
+                <Filter className="w-4 h-4" /> Severities:
+              </span>
+              {tiers.map(sev => (
+                <button 
+                  key={sev}
+                  onClick={() => toggleSeverity(sev)}
+                  className={clsx(
+                    "px-3 py-1.5 rounded-md text-xs font-bold transition-all border",
+                    selectedSeverities.has(sev) 
+                      ? getSeverityColor(sev) 
+                      : "bg-[#02080a] text-slate-500 border-white/10 hover:bg-white/5"
+                  )}
+                >
+                  {sev}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap border-l border-white/10 pl-4 ml-2">
+               <span className="text-sm font-medium text-slate-400">Status:</span>
+               <select 
+                 value={statusFilter}
+                 onChange={(e) => setStatusFilter(e.target.value as any)}
+                 className="text-sm bg-[#02080a] text-white border border-white/10 rounded-md px-2 py-1.5 focus:outline-none focus:border-[#00b396]"
+               >
+                 <option value="ALL">All Statuses</option>
+                 <option value="OPEN">Open</option>
+                 <option value="RESOLVED">Resolved</option>
+                 <option value="IGNORED">Ignored</option>
+               </select>
+            </div>
+            
+            {categoryFilter && (
+              <div className="flex items-center gap-2">
+                 <span className="text-sm font-medium text-slate-400">Category:</span>
+                 <span className="px-3 py-1.5 bg-[#00ffd5]/20 text-[#00ffd5] rounded-md text-xs font-bold flex items-center gap-1 border border-[#00ffd5]/30">
+                   {categoryFilter}
+                   <button onClick={() => setCategoryFilter(null)} className="hover:text-white ml-1">×</button>
+                 </span>
+              </div>
+            )}
           </div>
-        )}
+
+          <div className="space-y-8">
+            {tiers.map((sev) => {
+              const list = findingsBySeverity[sev];
+              if (list.length === 0) return null;
+              
+              const isHighest = sev === highestTierPresent;
+              const isVisible = isHighest || showLowerTiers || searchQuery || categoryFilter;
+
+              if (!isVisible) return null;
+
+              return (
+                <div key={sev} className="space-y-4 pt-2">
+                  <h3 className={clsx(
+                    "text-sm font-bold uppercase tracking-wider py-1 px-3 inline-block rounded-md",
+                    getSeverityColor(sev)
+                  )}>
+                    {sev} ({list.length} groups)
+                  </h3>
+                  
+                  <div className="grid grid-cols-1 gap-4">
+                    {list.map(finding => (
+                      <GroupedFindingCard key={finding.signature} finding={finding} handleStatusChange={handleStatusChange} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            
+            {!showLowerTiers && lowerTiersFindingsCount > 0 && !searchQuery && !categoryFilter && (
+              <div className="flex justify-center pt-4">
+                <button 
+                  onClick={() => setShowLowerTiers(true)}
+                  className="px-6 py-3 bg-white/5 hover:bg-white/10 text-slate-300 font-medium rounded-lg transition-colors border border-white/10 flex items-center gap-2"
+                >
+                  <ChevronDown className="w-5 h-5" />
+                  Show {lowerTiersFindingsCount} lower-severity finding groups
+                </button>
+              </div>
+            )}
+            
+            {filteredFindings.length === 0 && (
+              <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-200 p-8 rounded-2xl text-center mt-8">
+                <ShieldCheck className="w-12 h-12 mx-auto text-emerald-400 mb-3" />
+                <h3 className="text-xl font-bold">Incredible! No findings match.</h3>
+                <p className="text-emerald-400/80 mt-2">Adjust your filters or celebrate a secure application.</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* TREND SECTION */}
+        <section id="trend" className="scroll-mt-32 space-y-6">
+           <div className="flex items-center gap-2 mb-4 border-t border-white/5 pt-8">
+             <Activity className="text-[#00b396]" />
+             <h2 className="text-xl font-bold text-white">Trend & Analysis</h2>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {summary && (
+              <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col">
+                <h3 className="text-lg font-bold text-white mb-4">OWASP Top 10 Categories</h3>
+                <div className="w-full h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={summary.owaspCategoryCounts} layout="vertical" margin={{ top: 0, right: 30, left: 0, bottom: 0 }}>
+                      <XAxis type="number" hide />
+                      <YAxis dataKey="name" type="category" width={180} tick={{fill: '#94a3b8', fontSize: 12}} axisLine={false} tickLine={false} />
+                      <Tooltip 
+                        cursor={{fill: 'rgba(255,255,255,0.05)'}}
+                        contentStyle={{backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px', color: '#fff'}}
+                      />
+                      <Bar dataKey="value" fill="#00b396" radius={[0, 4, 4, 0]} barSize={24} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-6 flex flex-col">
+              <h3 className="text-lg font-bold text-white mb-4">Score Trend</h3>
+              <div className="w-full h-64 flex items-center justify-center">
+                {history.length < 2 ? (
+                  <p className="text-sm text-slate-500 text-center max-w-[200px]">
+                    no trend data yet - run another scan to see how your score changes over time
+                  </p>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={formattedHistory} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+                      <XAxis dataKey="name" tick={{fill: '#94a3b8', fontSize: 12}} axisLine={false} tickLine={false} />
+                      <YAxis domain={[0, 100]} tick={{fill: '#94a3b8', fontSize: 12}} axisLine={false} tickLine={false} />
+                      <Tooltip 
+                        contentStyle={{backgroundColor: '#0f172a', borderColor: '#1e293b', borderRadius: '8px', color: '#fff'}}
+                        labelStyle={{color: '#94a3b8', marginBottom: '4px'}}
+                        formatter={(val: number) => [`${val}/100`, 'Score']}
+                      />
+                      <Line type="monotone" dataKey="score" stroke="#00ffd5" strokeWidth={3} dot={<CustomDot />} activeDot={{ r: 8, fill: '#00b396', stroke: 'none' }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
       </div>
     </div>
   );
@@ -666,38 +795,40 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
 
   return (
     <div className={clsx(
-      "rounded-xl border shadow-sm overflow-hidden",
-      finding.status === 'RESOLVED' ? "bg-green-50/30 border-green-200" :
-      finding.status === 'IGNORED' ? "bg-slate-50 border-slate-200 opacity-75" :
-      "bg-white border-slate-200"
+      "rounded-xl border backdrop-blur-[20px] overflow-hidden transition-all",
+      finding.status === 'RESOLVED' ? "bg-emerald-900/10 border-emerald-500/20" :
+      finding.status === 'IGNORED' ? "bg-white/5 border-white/5 opacity-75" :
+      "bg-[rgba(255,255,255,0.02)] border-white/10 hover:border-white/20"
     )}>
       <div 
-        className="p-5 cursor-pointer flex items-start gap-4 hover:bg-slate-50/50 transition-colors"
+        className="p-5 cursor-pointer flex items-start gap-4"
         onClick={() => setExpanded(!expanded)}
       >
         <div className="flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+            <span className="text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-white border border-white/10">
               {finding.source}
             </span>
-            <h4 className="text-lg font-bold text-slate-900">{finding.category}</h4>
+            <h4 className={clsx("text-lg font-bold", finding.status === 'RESOLVED' || finding.status === 'IGNORED' ? "text-slate-400 line-through decoration-slate-500/50" : "text-white")}>
+              {finding.category}
+            </h4>
             {finding.owaspCategory && finding.owaspCategory !== 'Unmapped' && (
-              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 ml-2">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded bg-[#00ffd5]/20 text-[#00ffd5] border border-[#00ffd5]/30 ml-2">
                 {finding.owaspCategory}
               </span>
             )}
           </div>
           
-          <div className="flex items-center gap-2 text-sm text-slate-500">
-            <span className="px-2 py-1 bg-slate-100 rounded-md font-medium text-slate-700 border border-slate-200">
+          <div className="flex items-center gap-3 text-sm text-slate-400">
+            <span className="px-2 py-1 bg-white/5 rounded-md font-medium text-slate-300 border border-white/5">
               Affects {finding.count} {finding.count === 1 ? 'instance' : 'instances'}
             </span>
             {finding.aiExplanation ? (
-               <span className="flex items-center gap-1 text-emerald-600">
+               <span className="flex items-center gap-1 text-[#00b396]">
                  <ShieldCheck className="w-4 h-4" /> AI Analyzed
                </span>
             ) : (
-               <span className="flex items-center gap-1 text-amber-600">
+               <span className="flex items-center gap-1 text-amber-400">
                  <Loader2 className="w-4 h-4 animate-spin" /> Analyzing...
                </span>
             )}
@@ -710,36 +841,35 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
                value={finding.status}
                onChange={(e) => handleStatusChange(finding.signature, e.target.value as any)}
                className={clsx(
-                 "text-xs font-bold px-2 py-1 rounded-md border focus:outline-none focus:ring-2",
-                 finding.status === 'OPEN' ? "bg-amber-50 text-amber-700 border-amber-200 focus:ring-amber-500" :
-                 finding.status === 'RESOLVED' ? "bg-green-50 text-green-700 border-green-200 focus:ring-green-500" :
-                 "bg-slate-100 text-slate-600 border-slate-200 focus:ring-slate-500"
+                 "text-xs font-bold px-3 py-1.5 rounded-md border focus:outline-none transition-colors cursor-pointer",
+                 finding.status === 'OPEN' ? "bg-amber-500/10 text-amber-400 border-amber-500/30" :
+                 finding.status === 'RESOLVED' ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" :
+                 "bg-white/5 text-slate-300 border-white/10"
                )}
              >
-               <option value="OPEN">OPEN</option>
-               <option value="RESOLVED">RESOLVED</option>
-               <option value="IGNORED">IGNORED</option>
+               <option value="OPEN" className="bg-[#051114]">OPEN</option>
+               <option value="RESOLVED" className="bg-[#051114]">RESOLVED</option>
+               <option value="IGNORED" className="bg-[#051114]">IGNORED</option>
              </select>
            </div>
-           <button className="text-slate-400 hover:text-slate-600">
+           <button className="text-slate-500 hover:text-white transition-colors p-1">
              {expanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
            </button>
         </div>
       </div>
 
       {expanded && (
-        <div className="border-t border-slate-100">
-          {/* AI Info */}
-          <div className="p-5 bg-slate-50/50 grid grid-cols-1 md:grid-cols-2 gap-6 border-b border-slate-100">
+        <div className="border-t border-white/5 bg-black/20">
+          <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-8 border-b border-white/5">
             <div>
-              <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1">
+              <h5 className="text-xs font-bold uppercase tracking-wider text-[#00b396] mb-3 flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4" /> AI Explanation
               </h5>
-              <div className="prose prose-sm text-slate-700">
+              <div className="prose prose-sm prose-invert text-slate-300 leading-relaxed">
                 {finding.aiExplanation ? (
                   <p>{finding.aiExplanation}</p>
                 ) : (
-                  <div className="flex items-center gap-2 text-amber-600 bg-amber-50 p-3 rounded-lg border border-amber-200">
+                  <div className="flex items-center gap-2 text-amber-400 bg-amber-500/10 p-3 rounded-lg border border-amber-500/20">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span className="text-sm font-medium">Generating AI explanation...</span>
                   </div>
@@ -748,14 +878,14 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
             </div>
 
             <div>
-              <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 flex items-center gap-1">
+              <h5 className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4" /> Remediation
               </h5>
-              <div className="prose prose-sm text-slate-700">
+              <div className="prose prose-sm prose-invert text-slate-300 leading-relaxed">
                 {finding.remediation ? (
                   <p>{finding.remediation}</p>
                 ) : (
-                  <div className="flex items-center gap-2 text-amber-600 bg-amber-50 p-3 rounded-lg border border-amber-200">
+                  <div className="flex items-center gap-2 text-amber-400 bg-amber-500/10 p-3 rounded-lg border border-amber-500/20">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span className="text-sm font-medium">Generating remediation steps...</span>
                   </div>
@@ -764,17 +894,16 @@ function GroupedFindingCard({ finding, handleStatusChange }: { finding: GroupedF
             </div>
           </div>
 
-          {/* Instances List */}
-          <div className="p-5">
-            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3 flex items-center gap-1">
+          <div className="p-6">
+            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
               <Info className="w-4 h-4" /> Affected Instances ({finding.instances.length})
             </h5>
-            <div className="bg-slate-900 rounded-lg overflow-hidden border border-slate-800">
-              <div className="max-h-[300px] overflow-y-auto divide-y divide-slate-800 custom-scrollbar">
+            <div className="bg-[#02080a]/80 rounded-xl overflow-hidden border border-white/5">
+              <div className="max-h-[300px] overflow-y-auto divide-y divide-white/5 custom-scrollbar">
                 {finding.instances.map((inst, idx) => (
-                  <div key={inst.id} className="p-3 text-sm font-mono text-slate-300 flex items-start gap-3 hover:bg-slate-800/50 transition-colors">
-                    <span className="text-slate-600 select-none min-w-[24px]">{idx + 1}.</span>
-                    <span className="break-all">{inst.rawDetail}</span>
+                  <div key={inst.id} className="p-4 text-sm font-mono text-slate-300 flex items-start gap-3 hover:bg-white/5 transition-colors">
+                    <span className="text-slate-600 select-none min-w-[24px] mt-0.5">{idx + 1}.</span>
+                    <span className="break-all whitespace-pre-wrap">{inst.rawDetail}</span>
                   </div>
                 ))}
               </div>
