@@ -90,6 +90,8 @@ public class ScanOrchestrator {
             CompletableFuture.runAsync(() -> {
                 try {
                     explanationService.enrichAll(findings);
+                    String summary = explanationService.generateExecutiveSummary(scan, findings);
+                    scan.setExecutiveSummary(summary);
                 } catch (Exception e) {
                     log.warn("AI explanation enrichment encountered an unexpected error for scan {}: {}",
                             scan.getId(), e.getMessage());

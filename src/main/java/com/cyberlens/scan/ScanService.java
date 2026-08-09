@@ -35,8 +35,14 @@ public class ScanService {
 
         boolean isVerified = domainVerificationRepository.existsById(host);
 
+        String domain = host.toLowerCase();
+        if (domain.startsWith("www.")) {
+            domain = domain.substring(4);
+        }
+
         Scan scan = Scan.builder()
                 .url(url)
+                .domain(domain)
                 .status(ScanStatus.QUEUED)
                 .submittedAt(ZonedDateTime.now())
                 .domainVerified(isVerified)

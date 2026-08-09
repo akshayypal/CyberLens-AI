@@ -42,6 +42,14 @@ public class Finding {
     @Column(nullable = false, length = 50)
     private Severity severity;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private FindingStatus status = FindingStatus.OPEN;
+
+    @Column(name = "owasp_category", length = 100)
+    private String owaspCategory;
+
     @Column(name = "raw_detail", columnDefinition = "TEXT")
     private String rawDetail;
 

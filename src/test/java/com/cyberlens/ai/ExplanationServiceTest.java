@@ -4,6 +4,7 @@ import com.cyberlens.common.FindingSource;
 import com.cyberlens.common.Severity;
 import com.cyberlens.finding.Finding;
 import com.cyberlens.finding.FindingRepository;
+import com.cyberlens.finding.FindingSignature;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,7 +49,7 @@ class ExplanationServiceTest {
     @Test
     void enrichAll_cacheHit_neverCallsGemini() {
         Finding finding = zapFinding(Severity.HIGH, "SQL Injection");
-        String signature = service.computeSignature(finding);
+        String signature = FindingSignature.computeSignature(finding);
 
         ExplanationCache cached = ExplanationCache.builder()
                 .signature(signature)
@@ -77,7 +78,7 @@ class ExplanationServiceTest {
     @Test
     void enrich_returnsTrue_onCacheHit() {
         Finding finding = zapFinding(Severity.MEDIUM, "Cross Site Scripting (XSS)");
-        String signature = service.computeSignature(finding);
+        String signature = FindingSignature.computeSignature(finding);
         ExplanationCache cached = cachedEntry(signature, "xss-explanation", "xss-remediation");
         when(cacheRepository.findById(signature)).thenReturn(Optional.of(cached));
         when(findingRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -93,7 +94,7 @@ class ExplanationServiceTest {
     @Test
     void enrichAll_cacheMiss_callsGeminiAndPersists() {
         Finding finding = zapFinding(Severity.CRITICAL, "SQL Injection");
-        String signature = service.computeSignature(finding);
+        String signature = FindingSignature.computeSignature(finding);
 
         when(cacheRepository.findById(signature)).thenReturn(Optional.empty());
         when(geminiClient.chat(any(), any()))
@@ -125,7 +126,7 @@ class ExplanationServiceTest {
     @Test
     void enrich_returnsFalse_onCacheMiss() {
         Finding finding = headerFinding("Missing header: x-frame-options");
-        String signature = service.computeSignature(finding);
+        String signature = FindingSignature.computeSignature(finding);
         when(cacheRepository.findById(signature)).thenReturn(Optional.empty());
         when(geminiClient.chat(any(), any()))
                 .thenReturn(new GeminiClient.AiResponse("explanation", "remediation"));
@@ -143,7 +144,7 @@ class ExplanationServiceTest {
         Finding f1 = zapFinding(Severity.HIGH, "SQL Injection");
         Finding f2 = zapFinding(Severity.HIGH, "SQL Injection");
 
-        String signature = service.computeSignature(f1);
+        String signature = FindingSignature.computeSignature(f1);
         // First call: cache miss; after that the real save is called, but we stub simply
         when(cacheRepository.findById(signature))
                 .thenReturn(Optional.empty())               // first call → miss
@@ -169,8 +170,8 @@ class ExplanationServiceTest {
         Finding badFinding  = zapFinding(Severity.HIGH, "SQL Injection");
         Finding goodFinding = headerFinding("Missing header: referrer-policy");
 
-        String badSig  = service.computeSignature(badFinding);
-        String goodSig = service.computeSignature(goodFinding);
+        String badSig  = FindingSignature.computeSignature(badFinding);
+        String goodSig = FindingSignature.computeSignature(goodFinding);
 
         when(cacheRepository.findById(badSig)).thenReturn(Optional.empty());
         when(cacheRepository.findById(goodSig)).thenReturn(Optional.empty());
@@ -229,14 +230,14 @@ class ExplanationServiceTest {
     void signature_sameInputProducesSameOutput() {
         Finding f1 = zapFinding(Severity.HIGH, "SQL Injection");
         Finding f2 = zapFinding(Severity.HIGH, "SQL Injection");
-        assertEquals(service.computeSignature(f1), service.computeSignature(f2));
+        assertEquals(FindingSignature.computeSignature(f1), FindingSignature.computeSignature(f2));
     }
 
     @Test
     void signature_differentSeverityProducesDifferentOutput() {
         Finding f1 = zapFinding(Severity.HIGH,   "SQL Injection");
         Finding f2 = zapFinding(Severity.MEDIUM, "SQL Injection");
-        assertNotEquals(service.computeSignature(f1), service.computeSignature(f2));
+        assertNotEquals(FindingSignature.computeSignature(f1), FindingSignature.computeSignature(f2));
     }
 
     @Test
@@ -244,7 +245,7 @@ class ExplanationServiceTest {
         Finding f1 = headerFinding("Missing header: x-frame-options");
         Finding f2 = headerFinding("Missing header: referrer-policy");
         // Different headers → different signatures despite same category+severity+source
-        assertNotEquals(service.computeSignature(f1), service.computeSignature(f2));
+        assertNotEquals(FindingSignature.computeSignature(f1), FindingSignature.computeSignature(f2));
     }
 
     @Test
@@ -252,12 +253,12 @@ class ExplanationServiceTest {
         // Same missing flags, different cookie names → SAME signature
         Finding f1 = cookieFinding("Cookie 'session' is missing attributes: Secure, SameSite");
         Finding f2 = cookieFinding("Cookie 'auth'    is missing attributes: Secure, SameSite");
-        assertEquals(service.computeSignature(f1), service.computeSignature(f2),
+        assertEquals(FindingSignature.computeSignature(f1), FindingSignature.computeSignature(f2),
                 "Same missing flags across different cookies should share cache entry");
 
         // Different missing flags → different signature
         Finding f3 = cookieFinding("Cookie 'session' is missing attributes: HttpOnly");
-        assertNotEquals(service.computeSignature(f1), service.computeSignature(f3));
+        assertNotEquals(FindingSignature.computeSignature(f1), FindingSignature.computeSignature(f3));
     }
 
     // -----------------------------------------------------------------------

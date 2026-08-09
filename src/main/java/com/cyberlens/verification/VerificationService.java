@@ -1,6 +1,5 @@
 package com.cyberlens.verification;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +22,7 @@ public class VerificationService {
     }
 
     @Transactional
+    @SuppressWarnings("null")
     public String initiateVerification(String domain) {
         String token = UUID.randomUUID().toString();
         
@@ -37,6 +37,7 @@ public class VerificationService {
     }
 
     @Transactional
+    @SuppressWarnings("null")
     public boolean checkVerification(String domain) {
         DomainVerification verification = repository.findById(domain)
                 .orElseThrow(() -> new IllegalArgumentException("No verification pending for domain: " + domain));
@@ -45,8 +46,6 @@ public class VerificationService {
             return true; // Already verified
         }
 
-        String expectedTag = "<meta name=\"cyberlens-verification\" content=\"" + verification.getVerificationToken() + "\">";
-        
         // Use regex to be more forgiving with attributes order/spacing
         String regex = "<meta\\s+name=[\"']cyberlens-verification[\"']\\s+content=[\"']" + 
                        Pattern.quote(verification.getVerificationToken()) + "[\"']\\s*/?>";

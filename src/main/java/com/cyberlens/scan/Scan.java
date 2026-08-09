@@ -27,6 +27,9 @@ public class Scan {
     @Column(nullable = false, length = 2048)
     private String url;
 
+    @Column(length = 255)
+    private String domain;
+
     @Column(name = "domain_verified", nullable = false)
     @Builder.Default
     private boolean domainVerified = false;
@@ -43,6 +46,9 @@ public class Scan {
 
     @Column(name = "overall_score")
     private Integer overallScore;
+
+    @Column(name = "executive_summary", columnDefinition = "TEXT")
+    private String executiveSummary;
 
     @OneToOne(mappedBy = "scan", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private ScoreBreakdown scoreBreakdown;

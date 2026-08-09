@@ -14,6 +14,12 @@ import java.util.List;
 @Component
 public class FindingsNormalizer {
 
+    private final com.cyberlens.finding.OwaspMapper owaspMapper;
+
+    public FindingsNormalizer(com.cyberlens.finding.OwaspMapper owaspMapper) {
+        this.owaspMapper = owaspMapper;
+    }
+
     public List<Finding> normalize(Scan scan, JsonNode zapAlerts, String sslGrade, HeaderCookieResult hcResult) {
         List<Finding> findings = new ArrayList<>();
 
@@ -38,6 +44,7 @@ public class FindingsNormalizer {
                         .scan(scan)
                         .source(FindingSource.ZAP)
                         .category(name)
+                        .owaspCategory(owaspMapper.mapCategory(name))
                         .severity(severity)
                         .rawDetail(desc)
                         .build();
@@ -77,6 +84,7 @@ public class FindingsNormalizer {
                     .scan(scan)
                     .source(FindingSource.SSL)
                     .category("Insecure SSL Configuration")
+                    .owaspCategory(owaspMapper.mapCategory("Insecure SSL Configuration"))
                     .severity(severity)
                     .rawDetail("SSL Labs grade: " + sslGrade)
                     .build());
@@ -94,6 +102,7 @@ public class FindingsNormalizer {
                     .scan(scan)
                     .source(FindingSource.HEADER)
                     .category("Scan Error")
+                    .owaspCategory(owaspMapper.mapCategory("Scan Error"))
                     .severity(Severity.INFO)
                     .rawDetail(hcResult.getError())
                     .build());
@@ -104,6 +113,7 @@ public class FindingsNormalizer {
                     .scan(scan)
                     .source(FindingSource.HEADER)
                     .category("Missing Security Header")
+                    .owaspCategory(owaspMapper.mapCategory("Missing Security Header"))
                     .severity(Severity.LOW)
                     .rawDetail("Missing header: " + missingHeader)
                     .build());
@@ -120,6 +130,7 @@ public class FindingsNormalizer {
                         .scan(scan)
                         .source(FindingSource.COOKIE)
                         .category("Insecure Cookie")
+                        .owaspCategory(owaspMapper.mapCategory("Insecure Cookie"))
                         .severity(Severity.LOW)
                         .rawDetail("Cookie '" + cookie.getName() + "' is missing attributes: " + String.join(", ", missingFlags))
                         .build());

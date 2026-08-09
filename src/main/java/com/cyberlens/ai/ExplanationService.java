@@ -6,13 +6,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -67,7 +63,7 @@ public class ExplanationService {
         // worst case (no DB cache hits at all), given ~15 RPM free-tier limit.
         // ----------------------------------------------------------------
         Set<String> uniqueSignatures = findings.stream()
-                .map(this::computeSignature)
+                .map(com.cyberlens.finding.FindingSignature::computeSignature)
                 .collect(Collectors.toSet());
 
         log.info("Deduplication report — total_findings={} unique_signatures={} " +
@@ -103,7 +99,7 @@ public class ExplanationService {
             return true; // already enriched (e.g. re-run)
         }
 
-        String signature = computeSignature(finding);
+        String signature = com.cyberlens.finding.FindingSignature.computeSignature(finding);
 
         Optional<ExplanationCache> cached = cacheRepository.findById(signature);
         if (cached.isPresent()) {
@@ -144,66 +140,47 @@ public class ExplanationService {
     // Signature computation
     // -----------------------------------------------------------------------
 
-    String computeSignature(Finding finding) {
-        String source   = finding.getSource()   != null ? finding.getSource().name()   : "UNKNOWN";
-        String category = finding.getCategory() != null ? finding.getCategory()        : "";
-        String severity = finding.getSeverity() != null ? finding.getSeverity().name() : "UNKNOWN";
-        String normKey  = computeNormalizedKey(finding);
+    public String generateExecutiveSummary(com.cyberlens.scan.Scan scan, List<Finding> findings) {
+        if (findings == null || findings.isEmpty()) {
+            return "No vulnerabilities were found during this scan.";
+        }
 
-        String input = source + "|" + category + "|" + severity + "|" + normKey;
+        // Top 3 categories by count
+        Map<String, Long> categoryCounts = findings.stream()
+                .collect(Collectors.groupingBy(Finding::getCategory, Collectors.counting()));
+        
+        String topCategories = categoryCounts.entrySet().stream()
+                .sorted((e1, e2) -> e2.getValue().compareTo(e1.getValue()))
+                .limit(3)
+                .map(e -> e.getKey() + " (" + e.getValue() + " findings)")
+                .collect(Collectors.joining(", "));
+
+        String scoreInfo = "N/A";
+        if (scan.getScoreBreakdown() != null) {
+            scoreInfo = String.format("Total: %d/100 (Vuln: %d/40, SSL: %d/25, Headers: %d/20, Cookies: %d/15)",
+                    scan.getOverallScore(),
+                    scan.getScoreBreakdown().getVulnerabilityScore(),
+                    scan.getScoreBreakdown().getSslScore(),
+                    scan.getScoreBreakdown().getHeaderScore(),
+                    scan.getScoreBreakdown().getCookieScore());
+        }
+
+        String prompt = String.format(
+                "Generate a 1-2 sentence executive summary for a website security scan.\n" +
+                "Score Breakdown: %s\n" +
+                "Top Finding Categories: %s\n" +
+                "Keep it professional, concise, and focused on the biggest risks or overall posture. " +
+                "Do not include recommendations or greetings, just the summary.",
+                scoreInfo, topCategories);
+
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required but not available", e);
+            GeminiClient.AiResponse aiResponse = geminiClient.chat(
+                    "You are a cybersecurity expert writing an executive summary.", 
+                    prompt);
+            return aiResponse.explanation();
+        } catch (Exception e) {
+            log.warn("Failed to generate executive summary for scan {}: {}", scan.getId(), e.getMessage());
+            return "Failed to generate executive summary due to an error.";
         }
-    }
-
-    /**
-     * Extracts a normalised, scan-stable key from the finding's rawDetail.
-     *
-     * HEADER → the header name ("x-frame-options")
-     * COOKIE → sorted missing attribute names ("httponly,samesite")
-     * ZAP/SSL → "" (category + severity is sufficient)
-     */
-    private String computeNormalizedKey(Finding finding) {
-        if (finding.getSource() == null) return "";
-        return switch (finding.getSource()) {
-            case HEADER -> extractHeaderName(finding.getRawDetail());
-            case COOKIE -> extractMissingFlags(finding.getRawDetail());
-            default     -> "";
-        };
-    }
-
-    /** Extracts "x-frame-options" from "Missing header: x-frame-options" */
-    private String extractHeaderName(String rawDetail) {
-        if (rawDetail == null) return "";
-        String lower = rawDetail.toLowerCase();
-        int idx = lower.indexOf("missing header:");
-        if (idx >= 0) {
-            return lower.substring(idx + "missing header:".length()).trim();
-        }
-        return lower.trim();
-    }
-
-    /**
-     * Extracts sorted flag names from
-     * "Cookie 'name' is missing attributes: Secure, HttpOnly"
-     * → "httponly,secure"
-     */
-    private String extractMissingFlags(String rawDetail) {
-        if (rawDetail == null) return "";
-        String lower = rawDetail.toLowerCase();
-        int idx = lower.indexOf("missing attributes:");
-        if (idx >= 0) {
-            String flags = rawDetail.substring(idx + "missing attributes:".length()).trim();
-            return Arrays.stream(flags.split(","))
-                    .map(String::trim)
-                    .map(String::toLowerCase)
-                    .sorted()
-                    .collect(Collectors.joining(","));
-        }
-        return "";
     }
 }

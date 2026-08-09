@@ -19,6 +19,7 @@ import org.springframework.web.client.RestClient;
 public class GeminiConfig {
 
     @Bean("geminiRestClient")
+    @SuppressWarnings("null")
     public RestClient geminiRestClient(
             @Value("${gemini.api-key}") String apiKey,
             @Value("${gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl,
