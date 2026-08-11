@@ -38,14 +38,38 @@ const benefits = [
 ];
 
 export default function BenefitsGrid() {
+  const sectionRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const scrollWrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (getReducedMotion()) return;
+    if (getReducedMotion() || window.innerWidth < 1024) return; // Only do horizontal scroll on desktop
+    
     const ctx = gsap.context(() => {
+      // Pin the section and scrub the horizontal movement
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: sectionRef.current,
+          start: 'top top',
+          end: () => `+=${containerRef.current?.offsetWidth || 2000}`,
+          pin: true,
+          scrub: 1,
+        }
+      });
+      
+      // Calculate how far to scroll to the left
+      tl.to(containerRef.current, {
+        x: () => {
+          if (!containerRef.current || !scrollWrapperRef.current) return 0;
+          return -(containerRef.current.scrollWidth - scrollWrapperRef.current.clientWidth);
+        },
+        ease: 'none',
+      });
+      
+      // Animate header and CTA independently of the horizontal scroll
       gsap.from('.benefits-header', {
         scrollTrigger: {
-          trigger: containerRef.current,
+          trigger: sectionRef.current,
           start: 'top 85%',
         },
         y: 30,
@@ -54,21 +78,9 @@ export default function BenefitsGrid() {
         ease: 'power3.out'
       });
 
-      gsap.from('.benefit-item', {
-        scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top 75%',
-        },
-        y: 40,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.15,
-        ease: 'power3.out'
-      });
-      
       gsap.from('.benefits-cta', {
         scrollTrigger: {
-          trigger: containerRef.current,
+          trigger: sectionRef.current,
           start: 'top 50%',
         },
         y: 20,
@@ -76,15 +88,15 @@ export default function BenefitsGrid() {
         duration: 0.8,
         ease: 'power3.out'
       });
-    }, containerRef);
+    }, sectionRef);
     return () => ctx.revert();
   }, []);
 
   return (
     <section
       id="benefits"
-      ref={containerRef}
-      className="py-24 bg-[#062420]"
+      ref={sectionRef}
+      className="py-24 bg-[#062420] min-h-screen flex flex-col justify-center overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="benefits-header text-center mb-16">
@@ -97,12 +109,13 @@ export default function BenefitsGrid() {
           </p>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          {benefits.map((b) => (
-            <div
-              key={b.title}
-              className="benefit-item bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-8 flex flex-col gap-5 border border-white/5 shadow-sm"
-            >
+        <div ref={scrollWrapperRef} className="w-full overflow-hidden mb-12">
+          <div ref={containerRef} className="flex flex-col lg:flex-row gap-6 lg:w-max">
+            {benefits.map((b) => (
+              <div
+                key={b.title}
+                className="benefit-item bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-8 flex flex-col gap-5 border border-white/5 shadow-sm lg:w-[450px]"
+              >
               {/* Icon */}
               <div className={`w-14 h-14 rounded-2xl ${b.iconBg} border ${b.iconBorder} flex items-center justify-center ${b.iconColor}`}>
                 {b.icon}
@@ -129,9 +142,10 @@ export default function BenefitsGrid() {
             </div>
           ))}
         </div>
+      </div>
 
         {/* CTA */}
-        <div className="benefits-cta mt-12 text-center">
+        <div className="benefits-cta mt-4 text-center">
           <Link
             to="/app"
             className="inline-flex items-center gap-2 bg-[#77f2c1] hover:bg-[#5cebae] transition-colors text-[#041c19] font-bold px-8 py-4 rounded-full text-base"

@@ -27,26 +27,56 @@ const painPoints = [
 ];
 
 export default function ProblemSection() {
+  const sectionRef = useRef<HTMLElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (getReducedMotion()) return;
     const ctx = gsap.context(() => {
-      gsap.from('.problem-item', {
+      // Pin the section and scrub the cards stacking
+      const tl = gsap.timeline({
         scrollTrigger: {
-          trigger: containerRef.current,
-          start: 'top 80%',
-        },
-        y: 40,
-        opacity: 0,
-        duration: 0.8,
-        stagger: 0.15,
-        ease: 'power3.out'
+          trigger: sectionRef.current,
+          start: 'top top',
+          end: `+=${painPoints.length * 100}%`,
+          pin: true,
+          scrub: 1,
+        }
+      });
+
+      // Set initial states
+      painPoints.forEach((_, i) => {
+        if (i === 0) return; // First card is visible
+        gsap.set(`.problem-item-${i}`, { y: '100%', opacity: 0 });
+      });
+
+      // Animate stacking
+      painPoints.forEach((_, i) => {
+        if (i === 0) return;
+        
+        // Slide up the current card
+        tl.to(`.problem-item-${i}`, {
+          y: i * 20, // Small vertical offset for stacking effect
+          opacity: 1,
+          duration: 1,
+          ease: 'none'
+        }, i);
+
+        // Scale down and dim the previous cards
+        for (let j = 0; j < i; j++) {
+           tl.to(`.problem-item-${j}`, {
+             scale: 1 - (i - j) * 0.05,
+             opacity: 1 - (i - j) * 0.2,
+             duration: 1,
+             ease: 'none'
+           }, i);
+        }
       });
       
+      // Animate header separately (just once at the top)
       gsap.from('.problem-header', {
         scrollTrigger: {
-          trigger: containerRef.current,
+          trigger: sectionRef.current,
           start: 'top 85%',
         },
         y: 30,
@@ -54,17 +84,18 @@ export default function ProblemSection() {
         duration: 0.8,
         ease: 'power3.out'
       });
-    }, containerRef);
+    }, sectionRef);
+    
     return () => ctx.revert();
   }, []);
 
   return (
     <section
       id="problem"
-      ref={containerRef}
-      className="py-24 bg-[#041c19]"
+      ref={sectionRef}
+      className="py-24 bg-[#041c19] min-h-screen flex flex-col justify-center overflow-hidden"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="problem-header text-center mb-16">
           <p className="text-[#77f2c1] text-sm font-semibold uppercase tracking-widest mb-4">The problem</p>
           <h2 className="text-3xl sm:text-4xl font-semibold text-white leading-tight">
@@ -76,17 +107,17 @@ export default function ProblemSection() {
           </p>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {painPoints.map((p) => (
+        <div ref={containerRef} className="relative w-full max-w-2xl mx-auto h-[400px] mt-12 perspective-1000">
+          {painPoints.map((p, i) => (
             <div
               key={p.headline}
-              className="problem-item bg-[#112a27] hover:bg-[#153632] transition-colors rounded-2xl p-6 flex flex-col gap-4 border border-white/5 shadow-sm"
+              className={`problem-item problem-item-${i} absolute inset-x-0 top-0 bg-[#112a27] rounded-3xl p-8 md:p-10 flex flex-col gap-6 border border-white/5 shadow-2xl origin-top transform-gpu`}
             >
-              <div className="p-3 rounded-xl w-fit bg-[#77f2c1]/10 border border-[#77f2c1]/20">
+              <div className="p-4 rounded-2xl w-fit bg-[#77f2c1]/10 border border-[#77f2c1]/20">
                 {p.icon}
               </div>
-              <h3 className="text-white font-medium text-base leading-snug">{p.headline}</h3>
-              <p className="text-white/60 text-sm leading-relaxed">{p.body}</p>
+              <h3 className="text-white font-semibold text-2xl leading-snug">{p.headline}</h3>
+              <p className="text-white/60 text-base leading-relaxed">{p.body}</p>
             </div>
           ))}
         </div>

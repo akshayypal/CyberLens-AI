@@ -89,7 +89,7 @@ export default function Hero() {
         </h1>
 
         {/* Subheadline */}
-        <p className="gsap-animate-in text-lg md:text-xl text-slate-300 max-w-2xl mb-12 leading-relaxed">
+        <p className="gsap-animate-in text-base md:text-lg text-slate-300 max-w-2xl mb-12 leading-relaxed">
           Submit any public URL. CyberLens automatically orchestrates ZAP, analyzes headers, audits cookies, and provides actionable AI remediation in seconds.
         </p>
 

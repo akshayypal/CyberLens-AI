@@ -83,6 +83,16 @@ export default function Results() {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [showLowerTiers, setShowLowerTiers] = useState(false);
 
+  const animatedScore = useSpring(0, { bounce: 0, duration: 800 });
+  
+  useEffect(() => {
+    if (score?.totalScore) {
+      animatedScore.set(score.totalScore);
+    }
+  }, [score?.totalScore, animatedScore]);
+
+  const displayScore = useTransform(animatedScore, (latest) => Math.round(latest));
+
   // Poll for scan status
   useEffect(() => {
     let intervalId: any;
@@ -443,16 +453,6 @@ export default function Results() {
     }
     return <circle cx={cx} cy={cy} r={4} stroke="#475569" strokeWidth={1} fill="#051114" />;
   };
-
-  const animatedScore = useSpring(0, { bounce: 0, duration: 800 });
-  
-  useEffect(() => {
-    if (score?.totalScore) {
-      animatedScore.set(score.totalScore);
-    }
-  }, [score?.totalScore, animatedScore]);
-
-  const displayScore = useTransform(animatedScore, (latest) => Math.round(latest));
 
   return (
     <div className="pb-24">

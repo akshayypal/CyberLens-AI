@@ -9,7 +9,7 @@ const ParticleField = () => {
   const isReduced = getReducedMotion();
   
   // Create a low-poly particle field (low count for performance)
-  const count = 300;
+  const count = 1000;
   
   const positions = useMemo(() => {
     const pos = new Float32Array(count * 3);
@@ -38,10 +38,10 @@ const ParticleField = () => {
         <PointMaterial
           transparent
           color="#77f2c1"
-          size={0.05}
+          size={0.15}
           sizeAttenuation={true}
           depthWrite={false}
-          opacity={0.6}
+          opacity={0.8}
         />
       </Points>
     </group>
@@ -51,7 +51,7 @@ const ParticleField = () => {
 export default function HeroBackground() {
   // If severely reduced motion, we could just return null, but rendering a static frame is okay.
   return (
-    <div className="absolute inset-0 -z-10 pointer-events-none opacity-40 mix-blend-screen">
+    <div className="absolute inset-0 z-0 pointer-events-none opacity-30 blur-sm">
       <Canvas camera={{ position: [0, 0, 8] }}>
         <ParticleField />
       </Canvas>
