@@ -100,4 +100,9 @@ public class ScanService {
     public Page<Scan> getScanHistoryByUser(UUID userId, Pageable pageable) {
         return scanRepository.findByUserIdOrderBySubmittedAtDesc(userId, pageable);
     }
+
+    @Transactional
+    public void updateProgress(UUID scanId, String stage, String status) {
+        scanRepository.updateProgress(scanId, stage, '"' + status + '"');
+    }
 }

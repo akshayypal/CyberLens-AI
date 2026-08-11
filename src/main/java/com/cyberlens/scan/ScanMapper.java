@@ -21,6 +21,7 @@ public class ScanMapper {
                 .overallScore(scan.getOverallScore())
                 .executiveSummary(scan.getExecutiveSummary())
                 .isPublic(scan.isPublic())
+                .progress(scan.getProgress())
                 .build();
     }
 }

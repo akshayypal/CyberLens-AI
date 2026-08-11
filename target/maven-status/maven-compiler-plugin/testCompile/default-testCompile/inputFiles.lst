@@ -2,6 +2,7 @@
 /workspace/src/test/java/com/cyberlens/ai/GeminiClientTest.java
 /workspace/src/test/java/com/cyberlens/scan/ScanControllerTest.java
 /workspace/src/test/java/com/cyberlens/scan/ScanVerificationIntegrationTest.java
+/workspace/src/test/java/com/cyberlens/scan/orchestrator/ScanOrchestratorTest.java
 /workspace/src/test/java/com/cyberlens/score/CookieScorerTest.java
 /workspace/src/test/java/com/cyberlens/score/HeaderScorerTest.java
 /workspace/src/test/java/com/cyberlens/score/ScoreAggregatorIntegrationTest.java

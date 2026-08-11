@@ -1,0 +1,1 @@
+DELETE FROM domain_verifications WHERE domain='example.com'; INSERT INTO domain_verifications (domain, user_id, verification_token, verified_at) SELECT 'example.com', id, 'token', NOW() FROM users WHERE email='active1786429280989@example.com';

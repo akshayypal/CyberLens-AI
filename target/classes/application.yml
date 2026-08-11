@@ -26,6 +26,20 @@ management:
     health:
       show-details: always
 
+scan:
+  prioritization:
+    max-urls: 50
+    rules:
+      "/admin*": 30
+      "/api/*": 25
+      "/payment*": 40
+      "/upload*": 35
+      "/login*": 20
+      "/static/*": -20
+      "/images/*": -30
+      "/css/*": -30
+      "/js/*": -30
+
 zap:
   api:
     url: ${ZAP_API_URL:http://localhost:8081}

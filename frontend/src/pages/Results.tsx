@@ -19,6 +19,7 @@ interface Scan {
   executiveSummary: string | null;
   public: boolean;
   active?: boolean;
+  progress?: Record<string, string>;
 }
 
 interface ScoreResponse {
@@ -96,6 +97,7 @@ export default function Results() {
   // Poll for scan status
   useEffect(() => {
     let intervalId: any;
+    let eventSource: EventSource | null = null;
 
     const fetchScanData = async () => {
       try {
@@ -103,7 +105,11 @@ export default function Results() {
         setScan(scanRes.data);
 
         if (scanRes.data.status === 'COMPLETED' || scanRes.data.status === 'FAILED') {
-          clearInterval(intervalId);
+          if (intervalId) clearInterval(intervalId);
+          if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+          }
           setLoading(false);
           
           if (scanRes.data.status === 'COMPLETED') {
@@ -130,9 +136,31 @@ export default function Results() {
             }
             if (results[3] && results[3].status === 200) setHistory(results[3].data || []);
           }
+        } else if (scanRes.data.status === 'RUNNING' && !eventSource) {
+          // Initialize SSE for live progress updates
+          eventSource = new EventSource(`/api/scans/${id}/stream`);
+          eventSource.addEventListener('PROGRESS', (event) => {
+            try {
+              const data = JSON.parse(event.data);
+              setScan(prev => prev ? { ...prev, progress: data } : prev);
+            } catch(e) {}
+          });
+          eventSource.addEventListener('COMPLETED', () => {
+            // Re-fetch to trigger final completion flow
+            fetchScanData();
+          });
+          eventSource.onerror = () => {
+            // Fallback to polling if SSE fails
+            eventSource?.close();
+            eventSource = null;
+          };
         }
       } catch (err: any) {
-        clearInterval(intervalId);
+        if (intervalId) clearInterval(intervalId);
+        if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+        }
         setError('Failed to load scan data. ' + err.message + ' URL: ' + err.config?.url);
         setLoading(false);
       }
@@ -141,7 +169,10 @@ export default function Results() {
     fetchScanData();
     intervalId = setInterval(fetchScanData, 3000);
 
-    return () => clearInterval(intervalId);
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+      if (eventSource) eventSource.close();
+    };
   }, [id]);
 
   useEffect(() => {
@@ -345,19 +376,57 @@ export default function Results() {
   }
 
   if (loading || !scan || (scan.status !== 'COMPLETED' && scan.status !== 'FAILED')) {
-    return (
-      <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-16 flex flex-col items-center justify-center text-center mt-8">
-        <div className="relative">
-          <div className="w-24 h-24 border-4 border-white/5 rounded-full"></div>
-          <div className="w-24 h-24 border-4 border-[#00b396] rounded-full border-t-transparent animate-spin absolute top-0 left-0"></div>
-          <ShieldAlert className="w-10 h-10 text-[#00b396] absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+    const isRunning = scan?.status === 'RUNNING';
+    const progress = scan?.progress || {};
+
+    const renderStage = (label: string, status: string | undefined) => {
+      let icon = <div className="w-5 h-5 rounded-full border-2 border-slate-600"></div>;
+      let textClass = "text-slate-400";
+      
+      if (status === 'done') {
+        icon = <CheckCircle2 className="w-5 h-5 text-emerald-400" />;
+        textClass = "text-emerald-400 font-medium";
+      } else if (status === 'in-progress') {
+        icon = <Loader2 className="w-5 h-5 text-[#00b396] animate-spin" />;
+        textClass = "text-[#00b396] font-medium";
+      }
+
+      return (
+        <div className="flex items-center gap-3">
+          {icon}
+          <span className={textClass}>{label}</span>
         </div>
-        <h2 className="text-2xl font-bold text-white mt-8 mb-2">
-          {scan?.status === 'RUNNING' ? 'Scan in Progress' : 'Scan Queued'}
+      );
+    };
+
+    return (
+      <div className="bg-[rgba(255,255,255,0.02)] backdrop-blur-[20px] rounded-2xl border border-white/5 p-12 flex flex-col items-center justify-center text-center mt-8 max-w-2xl mx-auto">
+        {!isRunning ? (
+          <div className="relative mb-6">
+            <div className="w-20 h-20 border-4 border-white/5 rounded-full"></div>
+            <div className="w-20 h-20 border-4 border-[#00b396] rounded-full border-t-transparent animate-spin absolute top-0 left-0"></div>
+          </div>
+        ) : (
+          <div className="w-full bg-[#051114] border border-white/10 rounded-xl p-6 mb-8 text-left space-y-4 shadow-xl">
+            <h3 className="text-white font-bold mb-2 flex items-center gap-2 border-b border-white/10 pb-4">
+              <Activity className="w-5 h-5 text-[#00ffd5]" /> Scan Progression
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {renderStage('Header & Cookie Audit', progress['headers'])}
+              {renderStage('SSL/TLS Verification', progress['ssl'])}
+              {renderStage('ZAP Spidering (Discovery)', progress['zapSpider'])}
+              {renderStage('ZAP Active Scan', progress['zapActive'])}
+              {renderStage('AI Explanation Gen', progress['explanations'])}
+            </div>
+          </div>
+        )}
+        
+        <h2 className="text-2xl font-bold text-white mb-2">
+          {isRunning ? 'Scan in Progress' : 'Scan Queued'}
         </h2>
-        <p className="text-slate-400 max-w-md">
+        <p className="text-slate-400 max-w-md mx-auto">
           CyberLens AI is currently auditing <span className="font-semibold text-white">{scan?.url || 'the website'}</span>. 
-          This may take a minute or two.
+          {isRunning ? ' Live updates are being streamed to your browser.' : ' Waiting for an available worker.'}
         </p>
       </div>
     );

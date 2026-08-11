@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.cyberlens.ai.OpenAiClientTest
--------------------------------------------------------------------------------
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.511 s -- in com.cyberlens.ai.OpenAiClientTest

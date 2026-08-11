@@ -34,4 +34,5 @@ public class ScanDto {
     private Integer overallScore;
     private String executiveSummary;
     private boolean isPublic;
+    private java.util.Map<String, Object> progress;
 }

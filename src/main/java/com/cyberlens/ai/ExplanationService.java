@@ -51,10 +51,11 @@ public class ExplanationService {
      * Step 1 — per finding: cache hit → copy; cache miss → call Gemini, persist.
      * Step 2 — logs final cache_hits / gemini_calls / failures summary.
      */
-    public void enrichAll(List<Finding> findings) {
+    public EnrichmentMetrics enrichAll(List<Finding> findings) {
         if (findings == null || findings.isEmpty()) {
-            return;
+            return new EnrichmentMetrics(0, 0, 0, 0);
         }
+        long startTime = System.currentTimeMillis();
         log.info("Starting AI explanation enrichment for {} findings", findings.size());
 
         // ----------------------------------------------------------------
@@ -85,8 +86,10 @@ public class ExplanationService {
             }
         }
 
-        log.info("AI enrichment complete — cache_hits={}, gemini_calls={}, failures={}",
-                hits, misses, failures);
+        long durationMs = System.currentTimeMillis() - startTime;
+        log.info("AI enrichment complete — cache_hits={}, gemini_calls={}, failures={}, durationMs={}",
+                hits, misses, failures, durationMs);
+        return new EnrichmentMetrics(hits, misses, failures, durationMs);
     }
 
     /**

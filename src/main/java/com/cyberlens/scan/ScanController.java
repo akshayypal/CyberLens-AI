@@ -24,13 +24,15 @@ public class ScanController {
     private final UserRepository userRepository;
     private final ScanRepository scanRepository;
     private final ReportService reportService;
+    private final com.cyberlens.scan.orchestrator.ScanProgressEmitter scanProgressEmitter;
 
-    public ScanController(ScanService scanService, FindingRepository findingRepository, UserRepository userRepository, ScanRepository scanRepository, ReportService reportService) {
+    public ScanController(ScanService scanService, FindingRepository findingRepository, UserRepository userRepository, ScanRepository scanRepository, ReportService reportService, com.cyberlens.scan.orchestrator.ScanProgressEmitter scanProgressEmitter) {
         this.scanService = scanService;
         this.findingRepository = findingRepository;
         this.userRepository = userRepository;
         this.scanRepository = scanRepository;
         this.reportService = reportService;
+        this.scanProgressEmitter = scanProgressEmitter;
     }
 
     @SuppressWarnings("null")
@@ -109,6 +111,20 @@ public class ScanController {
         }
     }
 
+    @GetMapping("/{id}/stream")
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamScanProgress(@PathVariable UUID id) {
+        try {
+            Scan scan = scanService.getScan(id);
+            if (!canAccessScan(scan, getCurrentUser())) {
+                throw new SecurityException("Access denied");
+            }
+            return scanProgressEmitter.subscribe(id);
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND, "Scan not found");
+        } catch (SecurityException e) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+    }
 
     @PatchMapping("/{id}/visibility")
     public ResponseEntity<Void> updateVisibility(@PathVariable UUID id, @RequestBody Map<String, Boolean> request) {

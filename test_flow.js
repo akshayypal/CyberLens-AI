@@ -3,20 +3,20 @@ const http = require('http');
 async function run() {
   const email = 'test' + Date.now() + '@example.com';
   
-  let res = await fetch('http://localhost:8082/api/auth/signup', {
+  let res = await fetch('http://127.0.0.1:8082/api/auth/signup', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: 'password123' })
   });
   
-  res = await fetch('http://localhost:8082/api/auth/login', {
+  res = await fetch('http://127.0.0.1:8082/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: 'password123' })
   });
   const { token } = await res.json();
   
-  res = await fetch('http://localhost:8082/api/scans', {
+  res = await fetch('http://127.0.0.1:8082/api/scans', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
     body: JSON.stringify({ url: 'https://google.com', active: false })
@@ -26,7 +26,7 @@ async function run() {
   
   // wait until completed
   while (true) {
-    res = await fetch('http://localhost:8082/api/scans/' + scan.id, {
+    res = await fetch('http://127.0.0.1:8082/api/scans/' + scan.id, {
       method: 'GET',
       headers: { 'Authorization': 'Bearer ' + token }
     });
@@ -38,7 +38,7 @@ async function run() {
   
   // try endpoints
   for (const ep of ['score', 'findings/grouped', 'findings/summary']) {
-    res = await fetch('http://localhost:8082/api/scans/' + scan.id + '/' + ep, {
+    res = await fetch('http://127.0.0.1:8082/api/scans/' + scan.id + '/' + ep, {
       method: 'GET',
       headers: { 'Authorization': 'Bearer ' + token }
     });

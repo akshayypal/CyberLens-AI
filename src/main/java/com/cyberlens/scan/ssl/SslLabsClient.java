@@ -23,7 +23,8 @@ public class SslLabsClient {
         this.restClient = restClientBuilder.baseUrl("https://api.ssllabs.com/api/v3").build();
     }
 
-    public String analyze(String url) {
+    public SslResult analyze(String url) {
+        long startTime = System.currentTimeMillis();
         String domain = extractDomain(url);
 
         Optional<SslCache> cachedOpt = cacheRepository.findById(Objects.requireNonNull(domain, "Domain must not be null"));
@@ -32,7 +33,7 @@ public class SslLabsClient {
             if (cache.getCheckedAt().isAfter(Instant.now().minus(24, ChronoUnit.HOURS))) {
                 System.out.println("====== CACHE HIT FOR DOMAIN " + domain + " ======");
                 log.info("Using cached SSL grade {} for domain {}", cache.getGrade(), domain);
-                return cache.getGrade();
+                return new SslResult(cache.getGrade(), true, System.currentTimeMillis() - startTime);
             }
         }
 
@@ -47,7 +48,7 @@ public class SslLabsClient {
             cacheRepository.save(Objects.requireNonNull(newCache));
         }
 
-        return grade;
+        return new SslResult(grade, false, System.currentTimeMillis() - startTime);
     }
 
     private String pollSslLabs(String domain) {
