@@ -6,8 +6,6 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Component
@@ -24,6 +22,7 @@ public class UrlPrioritizer {
                 .collect(Collectors.toList());
     }
 
+    @SuppressWarnings("null")
     public PrioritizationResult prioritize(List<String> urls) {
         if (urls == null || urls.isEmpty()) {
             return new PrioritizationResult(List.of(), List.of());

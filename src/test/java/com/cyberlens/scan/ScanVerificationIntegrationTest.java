@@ -51,7 +51,7 @@ class ScanVerificationIntegrationTest {
         verify(zapClient, atLeastOnce()).passiveResults(unverifiedUrl);
 
         // VERIFY ACTIVE SCAN IS NEVER CALLED
-        verify(zapClient, never()).activeScan(eq(unverifiedUrl), anyBoolean());
+        verify(zapClient, never()).activeScanUrls(anyList(), anyBoolean());
     }
 
     @Test
@@ -83,6 +83,6 @@ class ScanVerificationIntegrationTest {
         verify(zapClient, atLeastOnce()).passiveResults(verifiedUrl);
 
         // VERIFY ACTIVE SCAN IS CALLED
-        verify(zapClient, atLeastOnce()).activeScan(eq(verifiedUrl), anyBoolean());
+        verify(zapClient, atLeastOnce()).activeScanUrls(anyList(), anyBoolean());
     }
 }

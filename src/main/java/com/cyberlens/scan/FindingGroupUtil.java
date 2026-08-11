@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 public class FindingGroupUtil {
 
+    @SuppressWarnings("null")
     public static List<GroupedFindingDto> groupFindings(List<Finding> findings) {
         Map<String, List<Finding>> grouped = findings.stream()
                 .collect(Collectors.groupingBy(com.cyberlens.finding.FindingSignature::computeSignature));

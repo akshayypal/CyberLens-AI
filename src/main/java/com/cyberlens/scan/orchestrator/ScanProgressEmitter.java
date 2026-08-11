@@ -15,6 +15,7 @@ public class ScanProgressEmitter {
 
     private final Map<UUID, SseEmitter> emitters = new ConcurrentHashMap<>();
 
+    @SuppressWarnings("null")
     public SseEmitter subscribe(UUID scanId) {
         SseEmitter emitter = new SseEmitter(600_000L); // 10 minutes timeout
         emitters.put(scanId, emitter);
@@ -40,6 +41,7 @@ public class ScanProgressEmitter {
         return emitter;
     }
 
+    @SuppressWarnings("null")
     public void emitProgress(UUID scanId, Map<String, Object> progress) {
         SseEmitter emitter = emitters.get(scanId);
         if (emitter != null) {

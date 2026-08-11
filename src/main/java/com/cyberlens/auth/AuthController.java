@@ -37,6 +37,7 @@ public class AuthController {
         this.passwordEncoder = passwordEncoder;
     }
 
+    @SuppressWarnings("null")
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@RequestBody AuthRequest request) {
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -54,6 +55,7 @@ public class AuthController {
         return ResponseEntity.ok(new AuthResponse(token));
     }
 
+    @SuppressWarnings("null")
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody AuthRequest request) {
         try {

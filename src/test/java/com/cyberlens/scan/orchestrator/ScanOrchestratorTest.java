@@ -43,6 +43,8 @@ class ScanOrchestratorTest {
     @Mock private FindingRepository findingRepository;
     @Mock private ScoreAggregator scoreAggregator;
     @Mock private ExplanationService explanationService;
+    @Mock private UrlPrioritizer urlPrioritizer;
+    @Mock private ScanProgressEmitter scanProgressEmitter;
 
     // Use a direct executor so CompletableFuture.runAsync executes synchronously on the calling thread for tests
     private Executor aiExecutor = Runnable::run;
@@ -53,7 +55,8 @@ class ScanOrchestratorTest {
     void setUp() {
         scanOrchestrator = new ScanOrchestrator(
                 zapClient, sslLabsClient, headerCookieAnalyzer, findingsNormalizer,
-                scanRepository, findingRepository, scoreAggregator, explanationService, aiExecutor
+                scanRepository, findingRepository, scoreAggregator, explanationService, aiExecutor,
+                urlPrioritizer, scanProgressEmitter
         );
     }
 
