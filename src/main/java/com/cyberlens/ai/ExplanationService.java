@@ -166,6 +166,8 @@ public class ExplanationService {
                     scan.getScoreBreakdown().getSslScore(),
                     scan.getScoreBreakdown().getHeaderScore(),
                     scan.getScoreBreakdown().getCookieScore());
+        } else if (scan.getOverallScore() != null) {
+            scoreInfo = String.format("Total: %d/100", scan.getOverallScore());
         }
 
         String prompt = String.format(
@@ -177,10 +179,9 @@ public class ExplanationService {
                 scoreInfo, topCategories);
 
         try {
-            GeminiClient.AiResponse aiResponse = geminiClient.chat(
-                    "You are a cybersecurity expert writing an executive summary.", 
+            return geminiClient.generateText(
+                    "You are a cybersecurity expert writing an executive summary.",
                     prompt);
-            return aiResponse.explanation();
         } catch (Exception e) {
             log.warn("Failed to generate executive summary for scan {}: {}", scan.getId(), e.getMessage());
             return "Failed to generate executive summary due to an error.";

@@ -171,6 +171,23 @@ class GeminiClientTest {
         assertThrows(GeminiException.class, () -> client.chat("s", "u"));
     }
 
+    @Test
+    void generateText_happyPath_omitsJsonMimeTypeAndReturnsTrimmedText() {
+        String responseJson = geminiResponse("  Your site has 2 high-risk issues.  ");
+
+        mockServer
+                .expect(requestTo(BASE_URL + "/models/" + MODEL + ":generateContent"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("x-goog-api-key", FAKE_API_KEY))
+                .andExpect(jsonPath("$.system_instruction.parts[0].text").value("sys summary"))
+                .andExpect(jsonPath("$.contents[0].parts[0].text").value("usr summary"))
+                .andExpect(jsonPath("$.generationConfig").doesNotExist())
+                .andRespond(withSuccess(responseJson, MediaType.APPLICATION_JSON));
+
+        String result = client.generateText("sys summary", "usr summary");
+        assertEquals("Your site has 2 high-risk issues.", result);
+    }
+
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------

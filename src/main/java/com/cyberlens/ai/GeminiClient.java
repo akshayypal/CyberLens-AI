@@ -92,14 +92,38 @@ public class GeminiClient {
                 )
         );
 
-        return executeWithRetry(requestBody, 0, INITIAL_DELAY_MS);
+        String text = executeWithRetry(requestBody, 0, INITIAL_DELAY_MS);
+        return parseJsonAiResponse(text);
+    }
+
+    /**
+     * Sends a plain-text generateContent request to Gemini (without JSON-schema constraint)
+     * for free-form summaries such as executive summaries.
+     *
+     * @param systemPrompt the system instruction
+     * @param userPrompt   the user prompt
+     * @return trimmed plain-text response from the model
+     * @throws GeminiException if the HTTP call fails, returns no text, or exhausts 429 retries
+     */
+    public String generateText(String systemPrompt, String userPrompt) {
+        Map<String, Object> requestBody = Map.of(
+                "system_instruction", Map.of(
+                        "parts", List.of(Map.of("text", systemPrompt))
+                ),
+                "contents", List.of(Map.of(
+                        "role", "user",
+                        "parts", List.of(Map.of("text", userPrompt))
+                ))
+        );
+
+        return executeWithRetry(requestBody, 0, INITIAL_DELAY_MS).trim();
     }
 
     // -----------------------------------------------------------------------
     // Internal retry loop
     // -----------------------------------------------------------------------
 
-    private AiResponse executeWithRetry(Map<String, Object> requestBody, int attempt, long delayMs) {
+    private String executeWithRetry(Map<String, Object> requestBody, int attempt, long delayMs) {
         try {
             JsonNode response = restClient.post()
                     .uri(GENERATE_PATH, model)
@@ -112,7 +136,7 @@ public class GeminiClient {
                     })
                     .body(JsonNode.class);
 
-            return parseResponse(response);
+            return extractCandidateText(response);
 
         } catch (HttpClientErrorException ex) {
             int status = ex.getStatusCode().value();
@@ -137,7 +161,7 @@ public class GeminiClient {
     // Response parsing — candidates[0].content.parts[0].text
     // -----------------------------------------------------------------------
 
-    private AiResponse parseResponse(JsonNode response) {
+    private String extractCandidateText(JsonNode response) {
         if (response == null) {
             throw new GeminiException("Gemini returned an empty response body");
         }
@@ -160,6 +184,10 @@ public class GeminiClient {
                     "Gemini candidate text was empty (finishReason=" + finishReason + ")");
         }
 
+        return text;
+    }
+
+    private AiResponse parseJsonAiResponse(String text) {
         // text is already a JSON string when response_mime_type=application/json
         try {
             JsonNode parsed      = objectMapper.readTree(text);

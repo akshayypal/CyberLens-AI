@@ -1,0 +1,15 @@
+# Maven / Java build artifacts
+target/
+*.class
+*.jar
+*.war
+
+# Environment / secrets (keep local .env untracked)
+.env
+.env.*
+!.env.example
+
+# Logs and OS artifacts
+*.log
+.DS_Store
+.idea/

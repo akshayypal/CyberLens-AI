@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -129,6 +130,7 @@ class ScoreAggregatorIntegrationTest {
         allFindings.addAll(headerFindings);
         allFindings.addAll(cookieFindings);
 
+        when(scanRepository.findById(scanId)).thenReturn(Optional.of(scan));
         when(findingRepository.findByScanId(scanId)).thenReturn(allFindings);
 
         // scoreBreakdownRepository.save() must return the same object (Mockito default

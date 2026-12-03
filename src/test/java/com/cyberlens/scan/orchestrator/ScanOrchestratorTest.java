@@ -67,6 +67,9 @@ class ScanOrchestratorTest {
         scan.setUrl("https://example.com");
         scan.setDomainVerified(true);
 
+        when(zapClient.spiderScan(anyString())).thenReturn(Collections.emptyList());
+        when(urlPrioritizer.prioritize(anyList()))
+                .thenReturn(new UrlPrioritizer.PrioritizationResult(Collections.emptyList(), Collections.emptyList()));
         when(zapClient.passiveResults(anyString())).thenReturn(JsonNodeFactory.instance.objectNode());
         when(sslLabsClient.analyze(anyString())).thenReturn(new SslResult("A", false, 1200L));
         when(headerCookieAnalyzer.analyze(anyString())).thenReturn(new HeaderCookieResult());
@@ -77,10 +80,10 @@ class ScanOrchestratorTest {
         scanOrchestrator.executeScan(scan);
 
         ArgumentCaptor<Scan> scanCaptor = ArgumentCaptor.forClass(Scan.class);
-        // save is called 3 times: 1) RUNNING, 2) in aiExecutor COMPLETED
-        verify(scanRepository, times(2)).save(scanCaptor.capture());
+        // save is called 3 times: 1) RUNNING, 2) COMPLETED before AI, 3) final AI metrics/summary
+        verify(scanRepository, times(3)).save(scanCaptor.capture());
         
-        Scan savedScan = scanCaptor.getAllValues().get(1);
+        Scan savedScan = scanCaptor.getAllValues().get(2);
         assertEquals(ScanStatus.COMPLETED, savedScan.getStatus());
 
         java.util.Map<String, Object> timings = savedScan.getTimings();
@@ -107,6 +110,9 @@ class ScanOrchestratorTest {
         scan.setDomainVerified(true);
 
         // HeaderCookie throws exception, which will cause the CompletableFuture.allOf().join() to throw.
+        lenient().when(zapClient.spiderScan(anyString())).thenReturn(Collections.emptyList());
+        lenient().when(urlPrioritizer.prioritize(anyList()))
+                .thenReturn(new UrlPrioritizer.PrioritizationResult(Collections.emptyList(), Collections.emptyList()));
         when(headerCookieAnalyzer.analyze(anyString())).thenThrow(new RuntimeException("Simulated Failure"));
         
         // Ensure other mocks delay a bit or execute successfully before the join throws

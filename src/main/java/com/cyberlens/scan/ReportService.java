@@ -50,11 +50,14 @@ public class ReportService {
         long low = severityCounts.getOrDefault("LOW", 0L);
         long info = severityCounts.getOrDefault("INFO", 0L);
 
-        // Fallback summary if none exists
-        String summary = scan.getOverallScore() != null ? 
-                String.format("CyberLens AI analyzed %s. The application achieved a security score of %d/100. We identified %d critical and %d high severity issues.", 
-                        scan.getUrl(), scan.getOverallScore(), critical, high) :
-                "Scan is still in progress or failed to generate a score.";
+        // Use AI executive summary when available, falling back to deterministic summary
+        String summary = scan.getExecutiveSummary();
+        if (summary == null || summary.isBlank() || summary.startsWith("Failed to generate executive summary")) {
+            summary = scan.getOverallScore() != null ?
+                    String.format("CyberLens AI analyzed %s. The application achieved a security score of %d/100. We identified %d critical and %d high severity issues.",
+                            scan.getUrl(), scan.getOverallScore(), critical, high) :
+                    "Scan is still in progress or failed to generate a score.";
+        }
 
         Context context = new Context();
         context.setVariable("scan", scan);

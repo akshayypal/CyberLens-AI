@@ -224,6 +224,43 @@ class ExplanationServiceTest {
     }
 
     // -----------------------------------------------------------------------
+    // 4. Executive summary generation
+    // -----------------------------------------------------------------------
+    @Test
+    void generateExecutiveSummary_callsGenerateTextAndReturnsPlainSummary() {
+        com.cyberlens.scan.Scan scan = com.cyberlens.scan.Scan.builder()
+                .url("https://example.com")
+                .overallScore(72)
+                .build();
+        Finding f = zapFinding(Severity.HIGH, "SQL Injection");
+
+        when(geminiClient.generateText(any(), any()))
+                .thenReturn("The site scored 72/100 with a high-severity SQL Injection issue.");
+
+        String summary = service.generateExecutiveSummary(scan, List.of(f));
+
+        assertEquals("The site scored 72/100 with a high-severity SQL Injection issue.", summary);
+        verify(geminiClient, times(1)).generateText(any(), contains("Total: 72/100"));
+        verify(geminiClient, never()).chat(any(), any());
+    }
+
+    @Test
+    void generateExecutiveSummary_onFailure_returnsFallbackMessage() {
+        com.cyberlens.scan.Scan scan = com.cyberlens.scan.Scan.builder()
+                .url("https://example.com")
+                .overallScore(50)
+                .build();
+        Finding f = zapFinding(Severity.MEDIUM, "XSS");
+
+        when(geminiClient.generateText(any(), any()))
+                .thenThrow(new GeminiException("Rate limit"));
+
+        String summary = service.generateExecutiveSummary(scan, List.of(f));
+
+        assertEquals("Failed to generate executive summary due to an error.", summary);
+    }
+
+    // -----------------------------------------------------------------------
     // Signature determinism tests
     // -----------------------------------------------------------------------
     @Test
