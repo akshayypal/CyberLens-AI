@@ -54,7 +54,7 @@ Results are normalized into a unified schema, evaluated through a transparent **
 | **Opaque, overwhelming reports**: Dumps hundreds of raw log lines and cryptic CVSS vectors. | **Deduplicated findings**: Groups alerts by vulnerability signature, collapsing 50 identical header warnings into 1 clear card. |
 | **No standardized rating**: Hard to explain overall security posture to non-technical stakeholders. | **Deterministic 0–100 Score**: Transparent formula across Vulnerabilities (40), SSL (25), Headers (20), and Cookies (15). |
 | **Generic recommendations**: "Update your headers" without concrete fixes. | **AI-Powered Code Fixes**: Gemini 2.5 Flash outputs copy-paste configuration snippets (Nginx, Apache, Express, Spring). |
-| **Dangerous automated attacks**: Scanners can inadvertently crash third-party servers. | **Strict Ethical Gate**: Active intrusive attacks are physically locked until domain ownership is verified via DNS TXT records. |
+| **Dangerous automated attacks**: Scanners can inadvertently crash third-party servers. | **Strict Ethical Gate**: Active intrusive attacks are physically locked until domain ownership is verified via an HTML meta tag. |
 
 ---
 
@@ -146,12 +146,12 @@ Evaluates all cookies returned during scanning. **5 points each**, prorated by p
    - Zero aggressive payload injection; 100% non-destructive and safe for any public website.
 2. **Verified Domains**:
    - The user requests a verification token for their domain: `POST /api/domains/verify`.
-   - The user adds a DNS TXT record:
-     ```text
-     _cyberlens-challenge.yourdomain.com TXT "cyberlens-verify=<token>"
+   - The user adds an HTML `<meta>` tag to the `<head>` of the page served at `http://<domain>`:
+     ```html
+     <meta name="cyberlens-verification" content="<token>" />
      ```
-   - CyberLens checks DNS propagation: `POST /api/domains/verify/{domain}/check`.
-   - Once verified, the domain is marked `domain_verified = true`, unlocking **Active Scanning** (SQLi, XSS, Path Traversal, and attack payloads).
+   - CyberLens fetches `http://<domain>` and verifies the meta tag: `POST /api/domains/verify/{domain}/check`.
+   - Once verified, the domain is marked `verified_at` in `domain_verifications` (and `domain_verified = true` on new scans), unlocking **Active Scanning** (SQLi, XSS, Path Traversal, and attack payloads).
 
 ---
 
@@ -303,8 +303,8 @@ npm run dev
 ### 🛡️ Domain Verification
 | Method | Endpoint | Description |
 |:---|:---|:---|
-| `POST` | `/api/domains/verify` | Request DNS challenge token for domain verification |
-| `POST` | `/api/domains/verify/{domain}/check` | Validate DNS TXT record for domain |
+| `POST` | `/api/domains/verify` | Request meta-tag challenge token for domain verification |
+| `POST` | `/api/domains/verify/{domain}/check` | Validate HTML `cyberlens-verification` meta tag for domain |
 | `GET` | `/api/domains` | List all verified domains for authenticated user |
 
 ---

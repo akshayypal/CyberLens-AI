@@ -9,7 +9,12 @@ target/
 .env.*
 !.env.example
 
-# Logs and OS artifacts
+# Logs, error dumps, and OS artifacts
 *.log
+*_error.txt
+backend_logs.txt
+build_log.txt
+scan_response.txt
+ps.txt
 .DS_Store
 .idea/
